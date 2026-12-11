@@ -29,9 +29,16 @@ describe('SiteFooter source receipt', () => {
         const html = renderToStaticMarkup(<SiteFooter showLocaleSwitcher={false} />)
 
         expect(html.match(/href="\/source"/g)).toHaveLength(1)
-        // One, not two: privacy is Split's own page now, so Terms is the last peanut.me link here.
-        expect(html.match(/peanut\.me/g)).toHaveLength(1)
-        expect(html).not.toContain('utm_')
+        // Two: the maker mark and Terms. Privacy is Split's own page, and there is no link column.
+        expect(html.match(/href="https:\/\/peanut\.me/g)).toHaveLength(2)
+    })
+
+    it('links the Peanut mark to peanut.me once, tagged as the footer', () => {
+        const html = renderToStaticMarkup(<SiteFooter showLocaleSwitcher={false} />)
+
+        expect(html.match(/utm_/g)).toHaveLength(2)
+        expect(html).toContain('href="https://peanut.me?utm_source=split&amp;utm_medium=footer"')
+        expect(html).not.toContain('code=')
     })
 
     it('keeps the Terms and Privacy notices with or without the release', () => {
@@ -41,7 +48,5 @@ describe('SiteFooter source receipt', () => {
         expect(html).toContain('href="https://peanut.me/en/terms"')
         expect(html).toContain('href="/privacy"')
         expect(html).toContain('operatedBy')
-        expect(html).not.toContain('utm_')
-        expect(html).not.toContain('peanut-logo')
     })
 })
