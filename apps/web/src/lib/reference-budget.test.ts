@@ -87,6 +87,10 @@ describe('official-host Peanut reference budget', () => {
                 { file: 'app/(product-shell)/privacy/page.tsx', value: 'mailto:support@peanut.me' },
                 { file: 'components/marketing/SiteFooter.tsx', value: 'https://peanut.me/en/terms' },
                 {
+                    file: 'components/marketing/SiteFooter.tsx',
+                    value: 'https://peanut.me?utm_source=split&utm_medium=footer',
+                },
+                {
                     file: 'components/room/SettleDrawer.tsx',
                     value: 'https://peanut.me/send?utm_source=split&utm_medium=settle&code=squirrel&campaign=split',
                 },
@@ -107,7 +111,7 @@ describe('official-host Peanut reference budget', () => {
         expect(placements).toEqual([])
     })
 
-    it('keeps catalog references inside the settlement control and the footer operator line', () => {
+    it('keeps catalog references inside the settlement control, the footer mark and the operator line', () => {
         const placements = filesBelow(path.join(root, 'i18n', 'messages'), new Set(['.json']))
             .flatMap((file) => {
                 const locale = path.basename(file, '.json')
@@ -121,6 +125,8 @@ describe('official-host Peanut reference budget', () => {
         expect(placements).toEqual(
             locales
                 .flatMap((locale) => [
+                    `${locale}:marketing.footer.logoAlt`,
+                    `${locale}:marketing.footer.logoLinkLabel`,
                     `${locale}:marketing.footer.operatedBy`,
                     `${locale}:room.settle.peanut`,
                     `${locale}:room.settle.peanutNote`,

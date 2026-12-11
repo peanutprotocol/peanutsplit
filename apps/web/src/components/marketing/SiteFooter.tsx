@@ -1,5 +1,7 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
+import peanutLogo from '@/assets/logos/peanut-logo.svg'
 import { newRoomHref } from '@/components/marketing/mdx/blocks'
 import { LocaleSwitcher } from '@/components/ui/LocaleSwitcher'
 import { INDEXED_LOCALES, asLocale, type Locale } from '@/i18n/locales'
@@ -14,7 +16,7 @@ const GUIDES_SHOWN = 4
 /** Terms still live on peanut.me; privacy is Split's own page, because peanut.me's policy
  *  describes a wallet with accounts, passkeys and identity documents, and Split has none of that
  *  while it does have an advertising tag peanut.me's policy never mentions.
- *  These are notices, not promotion: no logo, no UTM, no referral code, and the counted
+ *  These are notices, not promotion: no UTM, no referral code, and the counted
  *  Peanut-reference standard exempts them the way it exempts the settlement method's URL. */
 const LEGAL_LINKS = [
     { key: 'termsLink', href: 'https://peanut.me/en/terms' },
@@ -24,10 +26,11 @@ const LEGAL_LINKS = [
 /**
  * The site's foot: every public Split page, plus one internal source-and-stewardship receipt.
  *
- * The footer deliberately contains no Peanut logo, referral URL or promotional Peanut link — the
- * Terms and Privacy notices and the plain-text operator line in the bottom bar are the exceptions. The
- * dedicated internal page explains Squirrel Labs' stewardship and the official host's bounded,
- * contextual Peanut references without turning every page into a promotion surface.
+ * The Peanut logo at the top is the maker mark and the footer's one tagged link to peanut.me. It
+ * was removed on 24 Aug 2026 and restored on 11 Dec 2026 (Konrad): Split exists to introduce
+ * people to Peanut, and this link was the only surface that measurably sent anyone there. It stays
+ * a single quiet mark — no Peanut link column, no referral code — which is what STEWARDSHIP.md's
+ * good-UX standard allows. The UTM pair is unchanged from the original so arrivals compare.
  *
  * The guide and comparison columns are read off disk for the current locale, so a new markdown
  * file appears here without anyone editing this component. That is the point: a page nothing
@@ -56,7 +59,17 @@ export function SiteFooter({ showLocaleSwitcher = true }: { showLocaleSwitcher?:
     return (
         <footer data-focus-surface="dark" className="mt-auto bg-n-1 pb-[env(safe-area-inset-bottom)] text-white">
             <div className="mx-auto w-full max-w-xl px-5 py-8">
-                <nav className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3">
+                <a
+                    href="https://peanut.me?utm_source=split&utm_medium=footer"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('logoLinkLabel')}
+                    className="inline-flex transition-opacity hover:opacity-80"
+                >
+                    <Image src={peanutLogo} alt={t('logoAlt')} width={104} height={26} unoptimized />
+                </a>
+
+                <nav className="mt-6 grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3">
                     <div>
                         <h2 className="text-h9 uppercase tracking-wide text-white">{t('colSplit')}</h2>
                         <ul className="mt-2 flex flex-col gap-1.5">
