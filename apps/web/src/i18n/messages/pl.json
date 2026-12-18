@@ -1227,6 +1227,7 @@
         "UNSUPPORTED_PUSH_HOST": "Ta usługa powiadomień nie jest obsługiwana.",
         "PUSH_SUBSCRIPTION_LIMIT": "Zbyt wiele urządzeń otrzymuje powiadomienia z tego pokoju.",
         "RATE_LIMITED": "Za dużo działań naraz — odczekaj minutę i spróbuj ponownie.",
+        "GLOBAL_BUDGET_EXHAUSTED": "Split jest teraz mocno obciążony — spróbuj ponownie za chwilę.",
         "MEMBER_HAS_HISTORY": "Ta osoba jest już częścią historii pokoju — nie można jej usunąć z listy.",
         "NO_RATE": "Nie ma kursu między tą walutą a walutą pokoju, więc nie można jej przeliczyć. Użyj waluty pokoju.",
         "MANUAL_FX_RATE_REQUIRED": "Wpisz własny kurs tej niestandardowej waluty.",

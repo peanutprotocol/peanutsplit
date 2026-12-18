@@ -399,3 +399,21 @@ model AuthAccount {
   @@unique([provider, providerId])
   @@schema("split")
 }
+
+// — abuse budgets
+/// Global and per-network write budgets, persisted so they hold across
+/// containers and deploys. One row per key per fixed window; `count` keeps
+/// rising past `cap` because rejected attempts are counted too, so a row with
+/// `count > cap` is an exhausted window. Rows older than three days are pruned
+/// by the app. Per-network keys hold a hash, never an address.
+model UsageBudget {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+  cap         Int
+  updatedAt   DateTime @updatedAt
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@schema("split")
+}

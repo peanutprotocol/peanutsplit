@@ -3,10 +3,10 @@
 <!-- GENERATED FILE. Run `pnpm docs:generate`; do not hand-edit. -->
 
 Source: `apps/web/prisma/schema.prisma`  
-Input SHA-256: `a486551b2365dab7eb7a451ee4c0ccb8944a51f9e163bac5fddc0eb8bd7dd4b1`
+Input SHA-256: `9f56773cd5197d5538ae6eb93cea57d3a35a345e1cfe6d231dfb1947035751e7`
 
 PostgreSQL namespace: `split`  
-Models: 15  
+Models: 16  
 Split modes: `EQUAL`, `EXACT`, `PERCENTAGE`, `SHARES`
 
 ## Room
@@ -255,3 +255,13 @@ Split modes: `EQUAL`, `EXACT`, `PERCENTAGE`, `SHARES`
 | `providerId` | `String`    | —                                                                |
 | `createdAt`  | `DateTime`  | @default(now())                                                  |
 | `user`       | `User`      | @relation(fields: [userId], references: [id], onDelete: Cascade) |
+
+## UsageBudget
+
+| Field         | Prisma type | Attributes  |
+| ------------- | ----------- | ----------- |
+| `key`         | `String`    | —           |
+| `windowStart` | `DateTime`  | —           |
+| `count`       | `Int`       | @default(0) |
+| `cap`         | `Int`       | —           |
+| `updatedAt`   | `DateTime`  | @updatedAt  |

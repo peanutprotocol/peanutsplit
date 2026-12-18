@@ -1227,6 +1227,7 @@
         "UNSUPPORTED_PUSH_HOST": "Esse serviço de notificações não é compatível.",
         "PUSH_SUBSCRIPTION_LIMIT": "Esta sala tem dispositivos demais recebendo notificações.",
         "RATE_LIMITED": "Foram muitas tentativas — espere um minuto e tente de novo.",
+        "GLOBAL_BUDGET_EXHAUSTED": "O Split está ocupado agora — tente de novo daqui a pouco.",
         "MEMBER_HAS_HISTORY": "Essa pessoa já faz parte do histórico da sala — não dá para tirar da lista.",
         "NO_RATE": "Não há cotação entre essa moeda e a da sala, então não dá para converter. Use a moeda da sala.",
         "MANUAL_FX_RATE_REQUIRED": "Insira uma cotação manual para esta moeda personalizada.",
