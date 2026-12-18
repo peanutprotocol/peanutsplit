@@ -18,8 +18,10 @@ const BUDGET_ENV = [
     'SPLIT_ROOM_BUDGET_HOURLY',
     'SPLIT_ROOM_BUDGET_DAILY',
     'SPLIT_ROOM_BUDGET_PER_NETWORK_HOURLY',
-    'SPLIT_SCAN_BUDGET_HOURLY',
-    'SPLIT_SCAN_BUDGET_DAILY',
+    'SPLIT_SCAN_BUDGET_NEW_ROOM_HOURLY',
+    'SPLIT_SCAN_BUDGET_NEW_ROOM_DAILY',
+    'SPLIT_SCAN_BUDGET_ESTABLISHED_HOURLY',
+    'SPLIT_SCAN_BUDGET_ESTABLISHED_DAILY',
 ] as const
 const savedEnv = Object.fromEntries(BUDGET_ENV.map((name) => [name, process.env[name]]))
 const priorV2 = process.env.NEXT_PUBLIC_SPLIT_V2_ENABLED
@@ -195,7 +197,7 @@ describe('receipt scan budget', () => {
     })
 
     it('stops scans across rooms and addresses before the model is called', async () => {
-        process.env.SPLIT_SCAN_BUDGET_HOURLY = '2'
+        process.env.SPLIT_SCAN_BUDGET_NEW_ROOM_HOURLY = '2'
         const fetchMock = vi.fn(async () => modelAnswer())
         vi.stubGlobal('fetch', fetchMock)
         const first = (await createRoom('203.0.1.10')).body.room.slug
@@ -210,7 +212,7 @@ describe('receipt scan budget', () => {
     })
 
     it('applies the daily scan ceiling', async () => {
-        process.env.SPLIT_SCAN_BUDGET_DAILY = '1'
+        process.env.SPLIT_SCAN_BUDGET_NEW_ROOM_DAILY = '1'
         const fetchMock = vi.fn(async () => modelAnswer())
         vi.stubGlobal('fetch', fetchMock)
         const slug = (await createRoom('203.0.1.10')).body.room.slug
@@ -221,7 +223,8 @@ describe('receipt scan budget', () => {
     })
 
     it('keeps rooms older than a day on their own scan pool', async () => {
-        process.env.SPLIT_SCAN_BUDGET_DAILY = '1'
+        process.env.SPLIT_SCAN_BUDGET_NEW_ROOM_DAILY = '1'
+        process.env.SPLIT_SCAN_BUDGET_ESTABLISHED_DAILY = '1'
         const fetchMock = vi.fn(async () => modelAnswer())
         vi.stubGlobal('fetch', fetchMock)
         const fresh = (await createRoom('203.0.1.10')).body.room.slug
@@ -236,6 +239,22 @@ describe('receipt scan budget', () => {
         expect((await scan(old, '203.0.5.10')).status).toBe(200)
         expect((await scan(old, '203.0.6.10')).body.error.code).toBe('GLOBAL_BUDGET_EXHAUSTED')
         expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("reads each pool's cap from its own variable", async () => {
+        process.env.SPLIT_SCAN_BUDGET_ESTABLISHED_HOURLY = '0'
+        const fetchMock = vi.fn(async () => modelAnswer())
+        vi.stubGlobal('fetch', fetchMock)
+        const fresh = (await createRoom('203.0.1.10')).body.room.slug
+        const old = (await createRoom('203.0.2.10')).body.room.slug
+        await prisma.room.update({
+            where: { slug: old },
+            data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+        })
+
+        expect((await scan(old, '203.0.3.10')).body.error.code).toBe('GLOBAL_BUDGET_EXHAUSTED')
+        expect((await scan(fresh, '203.0.4.10')).status).toBe(200)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
     it('spends no global budget on a guessed slug', async () => {

@@ -236,9 +236,9 @@ masked 10-bit draw). 1024³ === 32⁶, so the tail carries the same 30 bits the 
 
 Rate limiting (deploy wave): per-IP token bucket on room/member creation — 20/hour, in-memory.
 Global budgets (2026-12): room creation, imports included, is capped per network (/24 or /48, 10/hour)
-and deployment-wide (40/hour, 200/day); receipt scans are capped deployment-wide (30/hour, 150/day) in each of two pools — rooms under a day
-old and older rooms — so a burst in new rooms cannot spend the older rooms' allowance. The total is
-twice each cap: 60/hour, 300/day.
+and deployment-wide (40/hour, 200/day); receipt scans are capped in two pools with separate variables — rooms under a day old and older
+rooms, each 30/hour and 150/day by default — so a burst in new rooms cannot spend the older rooms'
+allowance. The deployment-wide scan ceiling is the sum: 60/hour, 300/day by default.
 These are persisted in `split."UsageBudget"`; see `src/server/usageBudget.ts` for env overrides.
 
 **Ops endpoints (learned the hard way in production — required):**

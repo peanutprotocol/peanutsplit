@@ -126,6 +126,7 @@ export function capFromEnv(name: string, fallback: number): number {
     return Number(raw)
 }
 
+/** Per scan pool. The deployment-wide scan ceiling is the two pools added together. */
 export const SCAN_BUDGET_HOURLY_DEFAULT = 30
 export const SCAN_BUDGET_DAILY_DEFAULT = 150
 export const ROOM_BUDGET_HOURLY_DEFAULT = 40
@@ -187,38 +188,45 @@ export function networkKey(ip: string): string {
 // ── the two budgets ──────────────────────────────────────────────────────────
 
 /**
- * Receipt scans: an hourly and a daily ceiling on model calls across the whole
- * deployment, applied to each of two pools (see `scanPool`), so the total
- * ceiling is twice each cap — 60/hour and 300/day by default. Real use is one
- * or two a day. Fails CLOSED: a scan is optional,
- * and every scan let through while the counter is unreadable is a model call we
- * pay for with nothing capping it.
+ * Receipt scans: an hourly and a daily ceiling on model calls, in two pools
+ * with their own variables. The deployment-wide ceiling is the sum of the two
+ * pools — 60/hour and 300/day by default; real use is one or two a day. To
+ * stop all scans, set all four variables to 0. Fails CLOSED: a scan is
+ * optional, and every scan let through while the counter is unreadable is a
+ * model call we pay for with nothing capping it.
  */
 export const ESTABLISHED_ROOM_AGE_MS = DAY_MS
 
 /**
- * Scans in rooms older than a day draw on their own pool (`scan:est:*`, same
- * caps, so the two pools together allow twice each cap). An actor rotating addresses scans in rooms it has just created, so it
- * can exhaust only the new-room pool, never the one real groups use. Age is the
- * only signal here because it is the one a caller cannot fake on the spot:
- * members and expenses are free to create in seconds, an old room is not.
+ * Scans in rooms older than a day draw on their own pool (`scan:est:*`). An
+ * actor rotating addresses scans in rooms it has just created, so on the spot
+ * it can exhaust only the new-room pool, never the one real groups use. Age is
+ * the only signal here because it is the one a caller cannot fake on the spot:
+ * members and expenses are free to create in seconds, an old room is not. A
+ * patient actor can still age its own rooms into the established pool, which is
+ * why that pool has a ceiling of its own rather than none.
  */
 export function scanPool(roomCreatedAt: Date, now: number): 'scan' | 'scan:est' {
     return now - roomCreatedAt.getTime() >= ESTABLISHED_ROOM_AGE_MS ? 'scan:est' : 'scan'
 }
+
+const SCAN_POOL_ENV = {
+    scan: { hourly: 'SPLIT_SCAN_BUDGET_NEW_ROOM_HOURLY', daily: 'SPLIT_SCAN_BUDGET_NEW_ROOM_DAILY' },
+    'scan:est': { hourly: 'SPLIT_SCAN_BUDGET_ESTABLISHED_HOURLY', daily: 'SPLIT_SCAN_BUDGET_ESTABLISHED_DAILY' },
+} as const
 
 export async function enforceScanBudget(roomCreatedAt: Date, now = Date.now()): Promise<void> {
     const unavailable = new ApiError(503, 'SCAN_UNAVAILABLE', 'receipt scanning is not available right now')
     const pool = scanPool(roomCreatedAt, now)
     await consumeGlobalBudget(`${pool}:hour`, {
         windowMs: HOUR_MS,
-        cap: capFromEnv('SPLIT_SCAN_BUDGET_HOURLY', SCAN_BUDGET_HOURLY_DEFAULT),
+        cap: capFromEnv(SCAN_POOL_ENV[pool].hourly, SCAN_BUDGET_HOURLY_DEFAULT),
         onDbError: unavailable,
         now,
     })
     await consumeGlobalBudget(`${pool}:day`, {
         windowMs: DAY_MS,
-        cap: capFromEnv('SPLIT_SCAN_BUDGET_DAILY', SCAN_BUDGET_DAILY_DEFAULT),
+        cap: capFromEnv(SCAN_POOL_ENV[pool].daily, SCAN_BUDGET_DAILY_DEFAULT),
         onDbError: unavailable,
         now,
     })
