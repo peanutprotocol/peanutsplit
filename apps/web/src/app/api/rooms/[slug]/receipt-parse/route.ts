@@ -87,7 +87,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             enforceRoomScanLimit(room.id)
             // Last gate before the model call: the deployment-wide hourly and
             // daily ceilings, which hold when the caller rotates addresses.
-            await enforceScanBudget()
+            await enforceScanBudget(room.createdAt)
 
             return await parseReceipt(body, room.currency, request.signal)
         } finally {

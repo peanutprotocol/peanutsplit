@@ -192,15 +192,29 @@ export function networkKey(ip: string): string {
  * and every scan let through while the counter is unreadable is a model call we
  * pay for with nothing capping it.
  */
-export async function enforceScanBudget(now = Date.now()): Promise<void> {
+export const ESTABLISHED_ROOM_AGE_MS = DAY_MS
+
+/**
+ * Scans in rooms older than a day draw on their own pool (`scan:est:*`, same
+ * caps). An actor rotating addresses scans in rooms it has just created, so it
+ * can exhaust only the new-room pool, never the one real groups use. Age is the
+ * only signal here because it is the one a caller cannot fake on the spot:
+ * members and expenses are free to create in seconds, an old room is not.
+ */
+export function scanPool(roomCreatedAt: Date, now: number): 'scan' | 'scan:est' {
+    return now - roomCreatedAt.getTime() >= ESTABLISHED_ROOM_AGE_MS ? 'scan:est' : 'scan'
+}
+
+export async function enforceScanBudget(roomCreatedAt: Date, now = Date.now()): Promise<void> {
     const unavailable = new ApiError(503, 'SCAN_UNAVAILABLE', 'receipt scanning is not available right now')
-    await consumeGlobalBudget('scan:hour', {
+    const pool = scanPool(roomCreatedAt, now)
+    await consumeGlobalBudget(`${pool}:hour`, {
         windowMs: HOUR_MS,
         cap: capFromEnv('SPLIT_SCAN_BUDGET_HOURLY', SCAN_BUDGET_HOURLY_DEFAULT),
         onDbError: unavailable,
         now,
     })
-    await consumeGlobalBudget('scan:day', {
+    await consumeGlobalBudget(`${pool}:day`, {
         windowMs: DAY_MS,
         cap: capFromEnv('SPLIT_SCAN_BUDGET_DAILY', SCAN_BUDGET_DAILY_DEFAULT),
         onDbError: unavailable,

@@ -7,6 +7,7 @@ import {
     judgeCount,
     networkKey,
     networkPrefix,
+    scanPool,
     windowStartFor,
 } from '@/server/usageBudget'
 
@@ -50,6 +51,15 @@ describe('window math', () => {
         expect(judgeCount(1, 1)).toEqual({ allowed: true, half: true, exhausted: false })
         // A cap of 0 refuses everything and has no half-way point.
         expect(judgeCount(1, 0)).toEqual({ allowed: false, half: false, exhausted: true })
+    })
+})
+
+describe('scanPool', () => {
+    it('puts rooms a day old or more on the established pool', () => {
+        const now = Date.UTC(2026, 11, 18, 12)
+        expect(scanPool(new Date(now - 60_000), now)).toBe('scan')
+        expect(scanPool(new Date(now - DAY_MS + 1), now)).toBe('scan')
+        expect(scanPool(new Date(now - DAY_MS), now)).toBe('scan:est')
     })
 })
 

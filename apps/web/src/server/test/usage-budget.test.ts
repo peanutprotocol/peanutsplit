@@ -220,6 +220,24 @@ describe('receipt scan budget', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps rooms older than a day on their own scan pool', async () => {
+        process.env.SPLIT_SCAN_BUDGET_DAILY = '1'
+        const fetchMock = vi.fn(async () => modelAnswer())
+        vi.stubGlobal('fetch', fetchMock)
+        const fresh = (await createRoom('203.0.1.10')).body.room.slug
+        const old = (await createRoom('203.0.2.10')).body.room.slug
+        await prisma.room.update({
+            where: { slug: old },
+            data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+        })
+
+        expect((await scan(fresh, '203.0.3.10')).status).toBe(200)
+        expect((await scan(fresh, '203.0.4.10')).body.error.code).toBe('GLOBAL_BUDGET_EXHAUSTED')
+        expect((await scan(old, '203.0.5.10')).status).toBe(200)
+        expect((await scan(old, '203.0.6.10')).body.error.code).toBe('GLOBAL_BUDGET_EXHAUSTED')
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
     it('spends no global budget on a guessed slug', async () => {
         const missing = await scan('no-such-room-aaaaaaaaaaaaaaaaaaaaaa', '203.0.3.10')
         expect(missing.status).toBe(404)
