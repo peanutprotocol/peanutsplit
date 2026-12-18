@@ -1227,6 +1227,7 @@
         "UNSUPPORTED_PUSH_HOST": "That notification service is not supported.",
         "PUSH_SUBSCRIPTION_LIMIT": "This room has too many devices receiving notifications.",
         "RATE_LIMITED": "That was a lot of requests — give it a minute and try again.",
+        "GLOBAL_BUDGET_EXHAUSTED": "Split is busy right now — try again in a little while.",
         "MEMBER_HAS_HISTORY": "That person is part of the room's history now — they cannot be taken off the list.",
         "NO_RATE": "There is no rate between that currency and the room’s, so it cannot be converted. Use the room currency.",
         "MANUAL_FX_RATE_REQUIRED": "Enter a manual rate for this custom currency.",

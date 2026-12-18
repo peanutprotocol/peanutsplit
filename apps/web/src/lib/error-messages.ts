@@ -90,6 +90,7 @@ export const KNOWN_ERROR_CODES = [
     'UNSUPPORTED_PUSH_HOST',
     'PUSH_SUBSCRIPTION_LIMIT',
     'RATE_LIMITED',
+    'GLOBAL_BUDGET_EXHAUSTED',
 ] as const
 
 export type KnownErrorCode = (typeof KNOWN_ERROR_CODES)[number]

@@ -235,6 +235,9 @@ credential. Slug: kebab-cased name + `-` + 3 words from a frozen 1,024-word list
 masked 10-bit draw). 1024³ === 32⁶, so the tail carries the same 30 bits the old base32 one did.
 
 Rate limiting (deploy wave): per-IP token bucket on room/member creation — 20/hour, in-memory.
+Global budgets (2026-12): room creation, imports included, is capped per network (/24 or /48, 10/hour)
+and deployment-wide (40/hour, 200/day); receipt scans are capped deployment-wide (30/hour, 150/day).
+These are persisted in `split."UsageBudget"`; see `src/server/usageBudget.ts` for env overrides.
 
 **Ops endpoints (learned the hard way in production — required):**
 

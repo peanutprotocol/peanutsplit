@@ -3,6 +3,7 @@ import { MAX_IMPORT_BODY_BYTES, assertImportCardinality, assertImportsEnabled } 
 import { IMPORT_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { toRoomState } from '@/server/roomState'
 import { importRoom } from '@/server/splitwiseImport'
+import { enforceRoomCreationBudget } from '@/server/usageBudget'
 import { importRoomSchema } from '@/server/validation'
 import type { RoomStateWithMember } from '@/lib/api-types'
 
@@ -40,6 +41,8 @@ export const POST = (request: Request) =>
         )
         assertImportCardinality(raw)
         const body = importRoomSchema.parse(raw)
+        // An import creates a room, so it spends the room-creation budgets too.
+        await enforceRoomCreationBudget(request)
         const { room, memberId, memberToken } = await importRoom(body, request)
         return { ...toRoomState(room), memberId, memberToken }
     }, 201)

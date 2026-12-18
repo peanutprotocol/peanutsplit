@@ -1227,6 +1227,7 @@
         "UNSUPPORTED_PUSH_HOST": "Dieser Benachrichtigungsdienst wird nicht unterstützt.",
         "PUSH_SUBSCRIPTION_LIMIT": "Zu viele Geräte erhalten Benachrichtigungen für diese Gruppe.",
         "RATE_LIMITED": "Das waren viele Anfragen – warte eine Minute und versuche es noch einmal.",
+        "GLOBAL_BUDGET_EXHAUSTED": "Split ist gerade stark ausgelastet – versuche es gleich noch einmal.",
         "MEMBER_HAS_HISTORY": "Diese Person gehört jetzt zum Gruppenverlauf und kann nicht von der Liste entfernt werden.",
         "NO_RATE": "Für diese Währung gibt es keinen Wechselkurs zur Gruppenwährung. Verwende stattdessen die Gruppenwährung.",
         "MANUAL_FX_RATE_REQUIRED": "Gib für diese benutzerdefinierte Währung einen manuellen Kurs ein.",

@@ -1227,6 +1227,7 @@
         "UNSUPPORTED_PUSH_HOST": "Ce service de notifications n’est pas pris en charge.",
         "PUSH_SUBSCRIPTION_LIMIT": "Trop d’appareils reçoivent les notifications de ce groupe.",
         "RATE_LIMITED": "Cela fait beaucoup de requêtes — attends une minute puis réessaie.",
+        "GLOBAL_BUDGET_EXHAUSTED": "Split est très sollicité en ce moment — réessaie dans un petit moment.",
         "MEMBER_HAS_HISTORY": "Cette personne fait désormais partie de l’historique du groupe — elle ne peut pas être retirée de la liste.",
         "NO_RATE": "Il n’existe aucun taux de change entre cette devise et celle du groupe. Utilise la devise du groupe.",
         "MANUAL_FX_RATE_REQUIRED": "Saisis un taux manuel pour cette devise personnalisée.",

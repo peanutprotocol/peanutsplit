@@ -24,6 +24,7 @@ import { MAX_IMAGE_BASE64_CHARS, enforceRoomScanLimit, parseReceipt } from '@/se
 import { acquireReceiptScanSlot } from '@/server/receiptConcurrency'
 import { receiptImageMatchesMimeType } from '@/server/receiptImage'
 import { receiptParseSchema } from '@/server/validation'
+import { enforceScanBudget } from '@/server/usageBudget'
 import { splitV2Enabled } from '@/lib/flags'
 
 export const dynamic = 'force-dynamic'
@@ -84,6 +85,9 @@ export const POST = (request: Request, ctx: Ctx) =>
             // Per-room after per-IP, and after the room is known to exist: the daily
             // allowance belongs to a real room, not to a slug someone guessed.
             enforceRoomScanLimit(room.id)
+            // Last gate before the model call: the deployment-wide hourly and
+            // daily ceilings, which hold when the caller rotates addresses.
+            await enforceScanBudget()
 
             return await parseReceipt(body, room.currency, request.signal)
         } finally {

@@ -244,7 +244,8 @@ no data)
 
 **claim:** A room can scan 30 bills a day. The limit is a token bucket of 30 per room over 24 hours
 that refills gradually, counted per container, so it is roughly a day, not a midnight reset. It is
-a ceiling on what one room can cost in model calls, not a tier.
+a ceiling on what one room can cost in model calls, not a tier. A deployment-wide ceiling on scans
+per hour and per day sits on top, so on a busy day a room can get fewer than 30.
 
 **safe:** "a room can scan up to 30 bills a day" · "a limit on the cost of running it, not a tier you
 can buy your way out of"
@@ -254,7 +255,8 @@ tier lifts it
 
 **source:** `apps/web/src/server/receipt.ts` (`ROOM_SCAN_LIMIT = { capacity: 30, windowMs: 24h }`,
 and the comment on why it is a bucket) · `apps/web/src/app/api/rooms/[slug]/receipt-parse/route.ts`
-(`enforceRoomScanLimit`, after the per-IP limiter)
+(`enforceRoomScanLimit`, after the per-IP limiter) · `apps/web/src/server/usageBudget.ts`
+(`enforceScanBudget`, the deployment-wide ceiling)
 
 ---
 
