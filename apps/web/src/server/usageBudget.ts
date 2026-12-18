@@ -188,7 +188,9 @@ export function networkKey(ip: string): string {
 
 /**
  * Receipt scans: an hourly and a daily ceiling on model calls across the whole
- * deployment. Real use is one or two a day. Fails CLOSED: a scan is optional,
+ * deployment, applied to each of two pools (see `scanPool`), so the total
+ * ceiling is twice each cap — 60/hour and 300/day by default. Real use is one
+ * or two a day. Fails CLOSED: a scan is optional,
  * and every scan let through while the counter is unreadable is a model call we
  * pay for with nothing capping it.
  */
@@ -196,7 +198,7 @@ export const ESTABLISHED_ROOM_AGE_MS = DAY_MS
 
 /**
  * Scans in rooms older than a day draw on their own pool (`scan:est:*`, same
- * caps). An actor rotating addresses scans in rooms it has just created, so it
+ * caps, so the two pools together allow twice each cap). An actor rotating addresses scans in rooms it has just created, so it
  * can exhaust only the new-room pool, never the one real groups use. Age is the
  * only signal here because it is the one a caller cannot fake on the spot:
  * members and expenses are free to create in seconds, an old room is not.
