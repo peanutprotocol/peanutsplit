@@ -27,3 +27,11 @@ export function roomSlug(name: string): string {
 
 /** Token handed to a member once and stored client-side; attribution only. */
 export const memberToken = (): string => randomBytes(24).toString('base64url')
+
+/**
+ * A path can carry a NUL byte (`%00`), which no slug contains and which
+ * Postgres refuses to compare (error 22021), so the lookup would throw and the
+ * request would end as a 500. Callers treat a slug that fails this check as an
+ * unknown room.
+ */
+export const isLookupSafeSlug = (slug: string): boolean => !slug.includes('\0')

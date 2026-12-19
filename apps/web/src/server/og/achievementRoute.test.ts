@@ -127,6 +127,25 @@ describe('achievement card route', () => {
         expect(response.headers.get('Allow')).toBe('GET')
     })
 
+    it('treats an oversized invite body as the anonymous invite without reading it all', async () => {
+        const url = `http://localhost:3000/r/${SLUG}/card/invite`
+        const response = await POST(
+            new Request(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ memberId: SHARER_ID, padding: 'x'.repeat(64 * 1024) }),
+            }),
+            { params: Promise.resolve({ slug: SLUG, kind: 'invite' }) }
+        )
+        expect(response.status).toBe(200)
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        const anonymous = await postInvite(SLUG)
+        const personalized = await postInvite(SLUG, SHARER_ID)
+        expect(Buffer.from(bytes).equals(Buffer.from(anonymous.bytes))).toBe(true)
+        expect(Buffer.from(bytes).equals(Buffer.from(personalized.bytes))).toBe(false)
+    })
+
     it('404s a kind that is not in the catalog', async () => {
         const response = await GET(new Request('http://localhost:3000/r/x/card/streak'), {
             params: Promise.resolve({ slug: SLUG, kind: 'streak' }),

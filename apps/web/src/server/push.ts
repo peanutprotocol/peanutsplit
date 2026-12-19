@@ -19,6 +19,7 @@
 import { Prisma, type PushSubscription as PushSubscriptionRow } from '@prisma/client'
 import webpush, { type RequestOptions, WebPushError } from 'web-push'
 import { prisma } from '@/server/db'
+import { isAllowedPushEndpoint } from '@/server/pushHosts'
 import type { PushRoomWriteEvent } from '@/server/history'
 import {
     allSettledPayload,
@@ -143,7 +144,7 @@ export async function sendRoomEvent(input: SendRoomEventInput): Promise<SendOutc
     if (!vapidReady()) return { status: 'disabled' }
 
     const { room, template, actorMemberId } = input
-    const targets = await prisma.pushSubscription.findMany({
+    const stored = await prisma.pushSubscription.findMany({
         where: {
             roomId: room.id,
             // Removal deletes subscriptions transactionally; this relation
@@ -152,6 +153,13 @@ export async function sendRoomEvent(input: SendRoomEventInput): Promise<SendOutc
             ...(actorMemberId ? { memberId: { not: actorMemberId } } : {}),
         },
     })
+    // Subscribe already checks the endpoint. Checking again at send time covers
+    // rows written before a rule was tightened, so we never post a payload and
+    // our VAPID assertion to a host outside the allowlist.
+    const targets = stored.filter((target) => isAllowedPushEndpoint(target.endpoint))
+    if (targets.length < stored.length) {
+        console.warn('[split] push skipped disallowed endpoints', { count: stored.length - targets.length })
+    }
     // Checked BEFORE the claim on purpose. Claiming first would burn the slot —
     // permanently for a per-event template, for the rest of the day for a capped
     // one — on an event nobody could have received, so the first person to
