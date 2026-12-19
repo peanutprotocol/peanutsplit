@@ -239,6 +239,7 @@ Global budgets (2026-12): room creation, imports included, is capped per network
 and deployment-wide (40/hour, 200/day); receipt scans are capped in two pools with separate variables — rooms under a day old and older
 rooms, each 30/hour and 150/day by default — so a burst in new rooms cannot spend the older rooms'
 allowance. The deployment-wide scan ceiling is the sum: 60/hour, 300/day by default.
+Feedback reports are capped at 5 per room per day and 50 per day across all rooms.
 These are persisted in `split."UsageBudget"`; see `src/server/usageBudget.ts` for env overrides.
 
 **Ops endpoints (learned the hard way in production — required):**

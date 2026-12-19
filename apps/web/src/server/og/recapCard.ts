@@ -13,6 +13,7 @@
  * date span, the top-payer tie-break, the settled fold — are testable without a
  * rasterizer or a database.
  */
+import { isLookupSafeSlug } from '@/server/slug'
 import { roomEmblemValue } from '@/lib/room-emblem'
 import { daySpan } from '@/lib/story'
 import type { Translator } from '@/i18n/t'
@@ -230,6 +231,7 @@ export function toRecapCard(recap: RoomRecap, t: Translator): RecapCardData {
  * and a 500 is what a whole group chat would cache.
  */
 export async function loadRecap(slug: string): Promise<RoomRecap | null> {
+    if (!isLookupSafeSlug(slug)) return null
     const room = await prisma.room.findUnique({
         where: { slug },
         select: {

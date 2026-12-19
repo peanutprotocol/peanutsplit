@@ -17,6 +17,7 @@
  * a NUMBER for it (`hash(slug)`), not the slug: the card data is serialized in
  * tests and could be logged, and the slug is the room's credential.
  */
+import { isLookupSafeSlug } from '@/server/slug'
 import { type DoodleName } from '@/components/ui/doodles'
 import { AWARD_IDS, type AlterEgoCardParams, type AwardId, type CardKind } from '@/lib/achievements-contract'
 import { isAvatarPaletteKey } from '@/lib/avatar-palettes'
@@ -310,6 +311,7 @@ export async function loadInviteCard(
     slug: string,
     sharerMemberId?: string | null
 ): Promise<AchievementCardData | null> {
+    if (!isLookupSafeSlug(slug)) return null
     const [room, sharer] = await Promise.all([
         prisma.room.findUnique({
             where: { slug },
@@ -360,6 +362,7 @@ export async function loadAchievementCard(
     kind: CardKind,
     params?: AlterEgoCardParams
 ): Promise<AchievementCardData | null> {
+    if (!isLookupSafeSlug(slug)) return null
     if (kind === 'invite') return loadInviteCard(slug)
 
     const room = (await prisma.room.findUnique({ where: { slug }, select: SELECT[kind] })) as LoadedRoom | null

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db'
+import { isLookupSafeSlug } from '@/server/slug'
 import { subscribe, type Poke } from '@/server/events'
 import { errorEnvelope, notFound } from '@/server/http'
 import { EVENTS_LIMIT, enforceRateLimit } from '@/server/rateLimit'
@@ -41,6 +42,7 @@ async function openSubscription(request: Request, ctx: Ctx, onPoke: Poke): Promi
     const { slug } = await ctx.params
     // Deliberately not `loadRoom` — that pulls every expense, share and
     // settlement to answer a question that is only "does this room exist".
+    if (!isLookupSafeSlug(slug)) throw notFound('room not found')
     const room = await prisma.room.findUnique({ where: { slug }, select: { id: true } })
     if (!room) throw notFound('room not found')
     // Capacity has to be checked BEFORE a stream exists: subscribing from inside
