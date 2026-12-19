@@ -6,7 +6,7 @@ Every installed dependency of Peanut Split and the license it ships under, acros
 lockfiles. Prose notices for the material that needs one — fonts, icon geometry, quoted
 competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-836 packages, 15 license classes.
+833 packages, 15 license classes.
 
 | License | Packages |
 | --- | ---: |
@@ -17,13 +17,13 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `Apache-2.0` | 48 |
 | `Apache-2.0 AND MIT` | 1 |
 | `BSD-2-Clause` | 10 |
-| `BSD-3-Clause` | 25 |
-| `BlueOak-1.0.0` | 7 |
+| `BSD-3-Clause` | 24 |
+| `BlueOak-1.0.0` | 6 |
 | `CC-BY-4.0` | 1 |
 | `FSL-1.1-MIT` | 2 |
 | `ISC` | 37 |
 | `LGPL-3.0-or-later` | 1 |
-| `MIT` | 695 |
+| `MIT` | 694 |
 | `MPL-2.0` | 2 |
 
 ## (Apache-2.0 AND MIT)
@@ -121,9 +121,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `babel-plugin-istanbul@6.1.1`
 - `buffer-equal-constant-time@1.0.1`
 - `deepmerge-ts@8.0.2`
-- `fast-uri@3.1.8`
 - `fast-uri@3.1.9`
-- `fast-uri@4.2.1`
+- `fast-uri@4.2.4`
 - `intl-messageformat@11.2.15`
 - `istanbul-lib-coverage@3.2.2`
 - `istanbul-lib-instrument@5.2.1`
@@ -143,7 +142,6 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## BlueOak-1.0.0
 
-- `glob@13.0.6`
 - `glob@13.0.7`
 - `graceful-fs@4.2.12`
 - `lru-cache@11.5.3`
@@ -185,8 +183,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `once@1.4.0`
 - `picocolors@1.1.1`
 - `qrcode.react@4.2.0`
-- `semver@6.3.1`
-- `semver@7.8.5`
+- `semver@6.3.2`
+- `semver@7.8.6`
 - `siginfo@2.0.0`
 - `signal-exit@3.0.7`
 - `split2@4.2.0`
@@ -381,13 +379,13 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@types/web-push@3.6.4`
 - `@types/yargs-parser@21.0.3`
 - `@types/yargs@17.0.35`
-- `@vitest/expect@4.1.11`
-- `@vitest/mocker@4.1.11`
-- `@vitest/pretty-format@4.1.11`
-- `@vitest/runner@4.1.11`
-- `@vitest/snapshot@4.1.11`
-- `@vitest/spy@4.1.11`
-- `@vitest/utils@4.1.11`
+- `@vitest/expect@4.1.12`
+- `@vitest/mocker@4.1.12`
+- `@vitest/pretty-format@4.1.12`
+- `@vitest/runner@4.1.12`
+- `@vitest/snapshot@4.1.12`
+- `@vitest/spy@4.1.12`
+- `@vitest/utils@4.1.12`
 - `@webassemblyjs/ast@1.14.1`
 - `@webassemblyjs/floating-point-hex-parser@1.13.2`
 - `@webassemblyjs/helper-api-error@1.13.2`
@@ -483,8 +481,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `cookie@1.1.1`
 - `core-js@3.50.0`
 - `create-jest@29.7.0`
-- `cross-spawn@7.0.6`
-- `cssesc@3.0.0`
+- `cross-spawn@7.1.2`
 - `csstype@3.2.3`
 - `debug@4.4.3`
 - `decode-named-character-reference@1.3.0`
@@ -498,8 +495,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `devlop@1.1.0`
 - `diff-sequences@29.6.3`
 - `dlv@1.1.3`
-- `effect@3.21.0`
 - `effect@3.22.2`
+- `effect@3.22.6`
 - `emittery@0.13.1`
 - `emoji-regex@8.0.0`
 - `empathic@2.0.0`
@@ -539,11 +536,11 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `fast-querystring@1.1.2`
 - `fastest-levenshtein@1.0.16`
 - `fastify-plugin@6.0.0`
-- `fastify@5.12.5`
+- `fastify@5.12.8`
 - `fdir@6.5.0`
 - `fflate@0.4.9`
 - `fill-range@7.1.1`
-- `find-my-way@9.9.0`
+- `find-my-way@9.10.2`
 - `find-up@4.1.0`
 - `find-up@5.0.0`
 - `fraction.js@5.3.4`
@@ -555,7 +552,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `get-stream@6.0.1`
 - `giget@2.0.0`
 - `gray-matter@4.0.3`
-- `handlebars@4.7.9`
+- `handlebars@4.7.10`
 - `has-flag@4.0.0`
 - `hasown@2.0.4`
 - `hast-util-to-estree@3.1.3`
@@ -756,7 +753,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `postcss-js@4.1.0`
 - `postcss-load-config@6.0.1`
 - `postcss-nested@6.2.0`
-- `postcss-selector-parser@6.1.4`
+- `postcss-selector-parser@6.1.6`
 - `postcss-value-parser@4.2.0`
 - `postcss@8.5.23`
 - `postcss@8.5.28`
@@ -805,14 +802,14 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `resolve-from@5.0.0`
 - `resolve.exports@2.0.3`
 - `resolve@1.22.12`
-- `ret@0.5.0`
+- `ret@0.5.1`
 - `reusify@1.1.0`
 - `rfdc@1.4.1`
 - `rollup@4.63.5`
 - `rollup@4.70.0`
 - `run-parallel@1.2.0`
 - `safe-buffer@5.2.1`
-- `safe-regex2@5.1.1`
+- `safe-regex2@5.1.2`
 - `safe-stable-stringify@2.5.0`
 - `safer-buffer@2.1.2`
 - `scheduler@0.28.0`
@@ -887,8 +884,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `vfile-matter@5.0.1`
 - `vfile-message@4.0.3`
 - `vfile@6.0.3`
-- `vite@7.3.6`
-- `vitest@4.1.11`
+- `vite@7.3.8`
+- `vitest@4.1.12`
 - `watchpack@2.6.4`
 - `webpack-sources@3.7.1`
 - `webpack@5.108.4`
@@ -899,7 +896,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `yargs@17.7.3`
 - `yocto-queue@0.1.0`
 - `zod@3.24.1`
-- `zod@4.4.3`
+- `zod@4.6.7`
 - `zwitch@2.0.4`
 
 ## MPL-2.0
