@@ -39,6 +39,7 @@ import { renderAchievementCard } from '@/server/og/achievementCardArt'
 import { inviteFonts, ogFonts } from '@/server/og/fonts'
 import { OG_CACHE_CONTROL, OG_SIZE } from '@/server/og/frame'
 import { enforceRateLimit, LOOKUP_MISS_LIMIT, LOOKUP_MISS_SCOPE } from '@/server/rateLimit'
+import { ApiError, readJsonCapped } from '@/server/http'
 
 // Prisma + `fs` for the fonts: this cannot run on the edge.
 export const runtime = 'nodejs'
@@ -107,6 +108,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     )
 }
 
+/** The body is one member id; anything bigger is not this request. */
+const INVITE_CARD_BODY_BYTES = 1024
+
 /**
  * The one personalized card. POST keeps the active member id out of the URL and
  * out of Cache Storage; the response is private/no-store and naturally falls
@@ -118,7 +122,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
     let memberId: string | undefined
     try {
-        const body: unknown = await request.json()
+        const body: unknown = await readJsonCapped(
+            request,
+            INVITE_CARD_BODY_BYTES,
+            new ApiError(413, 'REQUEST_TOO_LARGE', 'request body is too large')
+        )
         if (body && typeof body === 'object') {
             const value = (body as Record<string, unknown>).memberId
             if (typeof value === 'string' && value.length > 0 && value.length <= 128) memberId = value

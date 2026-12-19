@@ -8,6 +8,7 @@ import {
     expenseUpdateSchema,
     importIntoRoomSchema,
     importRoomSchema,
+    MAX_REQUEST_PEOPLE,
     modelAmountMinor,
     rateQuerySchema,
     receiptItemSchema,
@@ -60,6 +61,12 @@ describe('the initial room roster', () => {
         const memberNames = Array.from({ length: 25 }, (_, index) => `Person ${index + 1}`)
         expect(createRoomSchema.parse({ ...room, memberNames }).memberNames).toEqual(memberNames)
     })
+
+    it('caps the roster a single request can carry', () => {
+        const names = (n: number) => Array.from({ length: n }, (_, index) => `Person ${index + 1}`)
+        expect(createRoomSchema.safeParse({ ...room, memberNames: names(MAX_REQUEST_PEOPLE) }).success).toBe(true)
+        expect(createRoomSchema.safeParse({ ...room, memberNames: names(MAX_REQUEST_PEOPLE + 1) }).success).toBe(false)
+    })
 })
 
 const expense = (amountMinor: unknown) => ({
@@ -68,6 +75,23 @@ const expense = (amountMinor: unknown) => ({
     currency: 'EUR',
     paidById: 'member-a',
     splitMode: 'EQUAL',
+})
+
+describe('expense people lists', () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, index) => `member-${index}`)
+
+    it('rejects participant and share lists longer than any room could need', () => {
+        const over = MAX_REQUEST_PEOPLE + 1
+        for (const extra of [
+            { participantIds: ids(over) },
+            { splitMode: 'EXACT', exactShares: ids(over).map((memberId) => ({ memberId, amountMinor: '1' })) },
+            { splitMode: 'SHARES', weightedShares: ids(over).map((memberId) => ({ memberId, weight: '1' })) },
+        ]) {
+            const parsed = expenseSchema.safeParse({ ...expense('1200'), ...extra })
+            expect(parsed.success).toBe(false)
+            if (!parsed.success) expect(parsed.error.issues.some((issue) => issue.code === 'too_big')).toBe(true)
+        }
+    })
 })
 
 const settlement = (amountMinor: unknown) => ({

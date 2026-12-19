@@ -94,12 +94,20 @@ const roomEmblem = z
         message: 'must be a room drawing or a short emblem',
     })
 
+/**
+ * Ceiling for request arrays that list people (room creation, expense
+ * participants and shares). Far above any real room — the largest so far has
+ * two dozen members — and only there so a body can never carry an unbounded
+ * list into validation.
+ */
+export const MAX_REQUEST_PEOPLE = 200
+
 export const createRoomSchema = z.object({
     name: z.string().trim().max(80).default(''),
     emoji: roomEmblem.nullish(),
     currency: currencyCode,
     creatorName: personName,
-    memberNames: z.array(personName).optional(),
+    memberNames: z.array(personName).max(MAX_REQUEST_PEOPLE).optional(),
 })
 
 export const createMemberSchema = z.object({
@@ -134,9 +142,15 @@ const expenseFields = {
      *  transaction commits. It is mutually exclusive with an existing id. */
     newPaidByName: personName.optional(),
     splitMode,
-    participantIds: z.array(id).optional(),
-    exactShares: z.array(z.object({ memberId: id, amountMinor: minorAmount })).optional(),
-    weightedShares: z.array(z.object({ memberId: id, weight: splitWeight })).optional(),
+    participantIds: z.array(id).max(MAX_REQUEST_PEOPLE).optional(),
+    exactShares: z
+        .array(z.object({ memberId: id, amountMinor: minorAmount }))
+        .max(MAX_REQUEST_PEOPLE)
+        .optional(),
+    weightedShares: z
+        .array(z.object({ memberId: id, weight: splitWeight }))
+        .max(MAX_REQUEST_PEOPLE)
+        .optional(),
     date: z.string().datetime({ offset: true }).or(z.string().datetime()).optional(),
     category: z.string().trim().max(MAX_CATEGORY_CHARS).nullish(),
 }
