@@ -6,7 +6,7 @@ Every installed dependency of Peanut Split and the license it ships under, acros
 lockfiles. Prose notices for the material that needs one — fonts, icon geometry, quoted
 competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-826 packages, 15 license classes.
+836 packages, 15 license classes.
 
 | License | Packages |
 | --- | ---: |
@@ -17,13 +17,13 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `Apache-2.0` | 48 |
 | `Apache-2.0 AND MIT` | 1 |
 | `BSD-2-Clause` | 10 |
-| `BSD-3-Clause` | 24 |
-| `BlueOak-1.0.0` | 5 |
+| `BSD-3-Clause` | 25 |
+| `BlueOak-1.0.0` | 7 |
 | `CC-BY-4.0` | 1 |
 | `FSL-1.1-MIT` | 2 |
 | `ISC` | 37 |
 | `LGPL-3.0-or-later` | 1 |
-| `MIT` | 688 |
+| `MIT` | 695 |
 | `MPL-2.0` | 2 |
 
 ## (Apache-2.0 AND MIT)
@@ -39,7 +39,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## (MPL-2.0 OR Apache-2.0)
 
-- `dompurify@3.4.16`
+- `dompurify@3.5.1`
 
 ## 0BSD
 
@@ -109,7 +109,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `esrecurse@4.3.0`
 - `estraverse@4.3.0`
 - `estraverse@5.3.0`
-- `terser@5.51.2`
+- `terser@5.51.4`
 - `uglify-js@3.19.3`
 - `webidl-conversions@3.0.1`
 
@@ -122,6 +122,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `buffer-equal-constant-time@1.0.1`
 - `deepmerge-ts@8.0.2`
 - `fast-uri@3.1.8`
+- `fast-uri@3.1.9`
 - `fast-uri@4.2.1`
 - `intl-messageformat@11.2.15`
 - `istanbul-lib-coverage@3.2.2`
@@ -133,7 +134,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `light-my-request@6.6.0`
 - `makeerror@1.0.12`
 - `secure-json-parse@4.1.0`
-- `source-map-js@1.2.1`
+- `source-map-js@1.3.0`
 - `source-map@0.6.1`
 - `source-map@0.7.6`
 - `source-map@0.8.0`
@@ -143,6 +144,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 ## BlueOak-1.0.0
 
 - `glob@13.0.6`
+- `glob@13.0.7`
+- `graceful-fs@4.2.12`
 - `lru-cache@11.5.3`
 - `minimatch@10.2.6`
 - `minipass@7.1.3`
@@ -285,8 +288,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@mdx-js/mdx@3.1.1`
 - `@mdx-js/react@3.1.1`
 - `@napi-rs/lzma-linux-x64-gnu@1.5.1`
-- `@next/env@16.3.7`
-- `@next/swc-linux-x64-gnu@16.3.7`
+- `@next/env@16.4.6`
+- `@next/swc-linux-x64-gnu@16.4.6`
 - `@nodelib/fs.scandir@2.1.5`
 - `@nodelib/fs.stat@2.0.5`
 - `@nodelib/fs.walk@1.2.8`
@@ -316,6 +319,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@rollup/plugin-commonjs@28.0.1`
 - `@rollup/pluginutils@5.4.0`
 - `@rollup/rollup-linux-x64-gnu@4.63.5`
+- `@rollup/rollup-linux-x64-gnu@4.70.0`
 - `@schummar/icu-type-parser@1.21.5`
 - `@sentry/babel-plugin-component-annotate@5.3.0`
 - `@sentry/browser-utils@10.75.3`
@@ -353,6 +357,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@types/debug@4.1.13`
 - `@types/deep-eql@4.0.2`
 - `@types/estree-jsx@1.0.5`
+- `@types/estree@1.0.11`
 - `@types/estree@1.0.9`
 - `@types/graceful-fs@4.1.9`
 - `@types/hast@3.0.5`
@@ -366,6 +371,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@types/ms@2.1.0`
 - `@types/node@20.19.43`
 - `@types/node@22.20.4`
+- `@types/node@22.20.7`
 - `@types/react-dom@19.3.0`
 - `@types/react@19.3.0`
 - `@types/stack-utils@2.0.3`
@@ -400,6 +406,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `acorn-import-phases@1.0.4`
 - `acorn-jsx@5.3.2`
 - `acorn@8.18.0`
+- `acorn@8.19.0`
 - `agent-base@6.0.2`
 - `agent-base@7.1.4`
 - `agent-base@9.0.0`
@@ -496,7 +503,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `emittery@0.13.1`
 - `emoji-regex@8.0.0`
 - `empathic@2.0.0`
-- `enhanced-resolve@5.25.1`
+- `enhanced-resolve@5.27.2`
 - `error-ex@1.3.4`
 - `es-errors@1.3.0`
 - `es-module-lexer@2.3.2`
@@ -691,7 +698,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `mime-db@1.54.0`
 - `mimic-fn@2.1.0`
 - `minimist@1.2.8`
-- `minimizer-webpack-plugin@5.12.0`
+- `minimizer-webpack-plugin@5.15.0`
 - `module-details-from-path@1.0.4`
 - `motion-dom@12.43.0`
 - `motion-utils@12.39.0`
@@ -699,12 +706,13 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `ms@2.1.3`
 - `mz@2.7.0`
 - `nanoid@3.3.19`
+- `nanoid@3.3.20`
 - `natural-compare@1.4.0`
 - `negotiator@1.1.0`
 - `neo-async@2.6.2`
 - `next-intl-swc-plugin-extractor@4.14.8`
 - `next-intl@4.14.8`
-- `next@16.3.7`
+- `next@16.4.6`
 - `node-addon-api@7.1.1`
 - `node-fetch-native@1.6.7`
 - `node-fetch@2.7.0`
@@ -752,6 +760,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `postcss-value-parser@4.2.0`
 - `postcss@8.5.23`
 - `postcss@8.5.28`
+- `postcss@8.5.34`
 - `preact@10.29.8`
 - `prettier-plugin-tailwindcss@0.6.14`
 - `prettier@3.9.9`
@@ -800,13 +809,14 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `reusify@1.1.0`
 - `rfdc@1.4.1`
 - `rollup@4.63.5`
+- `rollup@4.70.0`
 - `run-parallel@1.2.0`
 - `safe-buffer@5.2.1`
 - `safe-regex2@5.1.1`
 - `safe-stable-stringify@2.5.0`
 - `safer-buffer@2.1.2`
 - `scheduler@0.28.0`
-- `schema-utils@4.5.0`
+- `schema-utils@4.8.6`
 - `section-matter@1.0.0`
 - `serwist@9.5.12`
 - `set-cookie-parser@2.7.2`
@@ -842,7 +852,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `tailwind-merge@1.14.0`
 - `tailwind-scrollbar@3.1.0`
 - `tailwindcss@3.4.19`
-- `tapable@2.3.3`
+- `tapable@2.3.6`
 - `thenify-all@1.6.0`
 - `thenify@3.3.1`
 - `thread-stream@3.2.0`
@@ -859,7 +869,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `tsx@4.23.15`
 - `type-detect@4.0.8`
 - `undici-types@6.21.0`
-- `undici@8.11.2`
+- `undici@8.14.1`
 - `unified@11.0.5`
 - `unist-util-is@6.0.1`
 - `unist-util-position-from-estree@2.0.0`
@@ -879,8 +889,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `vfile@6.0.3`
 - `vite@7.3.6`
 - `vitest@4.1.11`
-- `watchpack@2.5.2`
-- `webpack-sources@3.6.0`
+- `watchpack@2.6.4`
+- `webpack-sources@3.7.1`
 - `webpack@5.108.4`
 - `whatwg-url@5.0.0`
 - `why-is-node-running@2.3.0`
