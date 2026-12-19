@@ -6,7 +6,7 @@ Every installed dependency of Peanut Split and the license it ships under, acros
 lockfiles. Prose notices for the material that needs one — fonts, icon geometry, quoted
 competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-833 packages, 15 license classes.
+832 packages, 15 license classes.
 
 | License | Packages |
 | --- | ---: |
@@ -23,7 +23,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `FSL-1.1-MIT` | 2 |
 | `ISC` | 37 |
 | `LGPL-3.0-or-later` | 1 |
-| `MIT` | 694 |
+| `MIT` | 693 |
 | `MPL-2.0` | 2 |
 
 ## (Apache-2.0 AND MIT)
@@ -895,7 +895,6 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `wrap-ansi@7.0.0`
 - `yargs@17.7.3`
 - `yocto-queue@0.1.0`
-- `zod@3.24.1`
 - `zod@4.6.7`
 - `zwitch@2.0.4`
 

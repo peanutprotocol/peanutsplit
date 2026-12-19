@@ -387,7 +387,18 @@ export const receiptAdjustmentSchema = z.object({
         .transform((s) => s.slice(0, 80) || null)
         .nullish()
         .catch(null),
-    amountMinor: modelAmountMinor.refine((s) => BigInt(s) > 0n, { message: 'an adjustment needs an amount' }),
+    // Guarded like `splitWeight`: zod 4 runs a refinement even after the union
+    // beneath it rejected the input, so `s` is not guaranteed to be digits here.
+    amountMinor: modelAmountMinor.refine(
+        (s) => {
+            try {
+                return BigInt(s) > 0n
+            } catch {
+                return false
+            }
+        },
+        { message: 'an adjustment needs an amount' }
+    ),
 })
 
 /**
@@ -403,7 +414,7 @@ export const receiptAdjustmentSchema = z.object({
 export const receiptModelSchema = z.object({
     items: z.array(z.unknown()).nullish().catch(null),
     adjustments: z.array(z.unknown()).nullish().catch(null),
-    total: z.unknown(),
+    total: z.unknown().optional(),
     currency: z.string().max(16).nullish().catch(null),
     merchant: z.string().max(200).nullish().catch(null),
     date: z.string().max(40).nullish().catch(null),

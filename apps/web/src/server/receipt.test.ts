@@ -258,6 +258,15 @@ describe('normalizeReceipt — adjustments', () => {
         expect(parsed.adjustments).toEqual([{ kind: 'tip', label: null, amountMinor: '300' }])
     })
 
+    it('drops an adjustment whose amount is not a number instead of failing the scan', () => {
+        const parsed = withAdjustments([
+            { kind: 'discount', amountMinor: 'abc' },
+            { kind: 'tax', amountMinor: { value: 5 } },
+            { kind: 'tip', amountMinor: '300' },
+        ])
+        expect(parsed.adjustments).toEqual([{ kind: 'tip', label: null, amountMinor: '300' }])
+    })
+
     it('keeps at most MAX_ADJUSTMENTS', () => {
         const many = Array.from({ length: MAX_ADJUSTMENTS + 3 }, () => ({ kind: 'tax', amountMinor: '100' }))
         expect(withAdjustments(many).adjustments).toHaveLength(MAX_ADJUSTMENTS)
