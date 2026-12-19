@@ -28,6 +28,9 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
     // Plain http would mean shipping the encrypted payload plus our VAPID
     // assertion over the wire in clear.
     if (url.protocol !== 'https:') return false
+    // Push services never issue endpoints with userinfo, and a URL that carries
+    // one is built to confuse a host check somewhere down the line.
+    if (url.username || url.password) return false
     const host = url.hostname.toLowerCase()
     if (EXACT_HOSTS.has(host)) return true
     return HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))

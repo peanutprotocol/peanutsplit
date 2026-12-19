@@ -10,6 +10,7 @@ import {
     enforceRateLimitOn,
     meterRoomLookup,
 } from '@/server/rateLimit'
+import { enforceFeedbackBudget } from '@/server/usageBudget'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +37,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             return found
         })
         enforceRateLimitOn(room.id, FEEDBACK_ROOM_LIMIT, 'feedback-room')
+        await enforceFeedbackBudget(room.id)
 
         return persistFeedbackReport({
             roomId: room.id,

@@ -29,6 +29,12 @@ describe('push endpoint allowlist', () => {
         expect(isAllowedPushEndpoint('https://fcm.googleapis.com.evil.net/x')).toBe(false)
     })
 
+    it('rejects an endpoint that carries a username or password', () => {
+        expect(isAllowedPushEndpoint('https://user@fcm.googleapis.com/fcm/send/abc')).toBe(false)
+        expect(isAllowedPushEndpoint('https://user:pass@fcm.googleapis.com/fcm/send/abc')).toBe(false)
+        expect(isAllowedPushEndpoint('https://:pass@fcm.googleapis.com/fcm/send/abc')).toBe(false)
+    })
+
     it('rejects anything that is not a URL', () => {
         expect(isAllowedPushEndpoint('')).toBe(false)
         expect(isAllowedPushEndpoint('fcm.googleapis.com/fcm/send/abc')).toBe(false)

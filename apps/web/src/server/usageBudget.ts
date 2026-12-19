@@ -15,11 +15,11 @@
  *   select key, "windowStart", count, cap from split."UsageBudget"
  *   where count > cap and "windowStart" > now() - interval '1 day'
  *
- * At or past half (an early warning; per-network rows are left out because one
- * busy group reaches half of its own allowance in ordinary use):
+ * At or past half (an early warning; per-network and per-room rows are left out
+ * because one busy group reaches half of its own allowance in ordinary use):
  *
  *   select key, "windowStart", count, cap from split."UsageBudget"
- *   where count * 2 >= cap and key not like 'room:net:%'
+ *   where count * 2 >= cap and key not like 'room:net:%' and key not like 'feedback:room:%'
  *     and "windowStart" > now() - interval '1 day'
  *
  * The app logs one line at each threshold per window: `[budget] half <key>`
@@ -132,6 +132,8 @@ export const SCAN_BUDGET_DAILY_DEFAULT = 150
 export const ROOM_BUDGET_HOURLY_DEFAULT = 40
 export const ROOM_BUDGET_DAILY_DEFAULT = 200
 export const ROOM_BUDGET_PER_NETWORK_HOURLY_DEFAULT = 10
+export const FEEDBACK_BUDGET_PER_ROOM_DAILY_DEFAULT = 5
+export const FEEDBACK_BUDGET_DAILY_DEFAULT = 50
 
 // ── network keys ─────────────────────────────────────────────────────────────
 
@@ -258,6 +260,31 @@ export async function enforceRoomCreationBudget(request: Request, now = Date.now
     await consumeGlobalBudget('room:day', {
         windowMs: DAY_MS,
         cap: capFromEnv('SPLIT_ROOM_BUDGET_DAILY', ROOM_BUDGET_DAILY_DEFAULT),
+        onDbError: 'allow',
+        now,
+    })
+}
+
+/**
+ * Feedback reports: a daily limit per room, then a daily ceiling across all
+ * rooms. Each report stores text and may store a screenshot, and someone reads
+ * them, so a caller rotating addresses could otherwise fill the table and the
+ * support queue from rooms it creates. Real use is a few reports a week. Fails
+ * OPEN: the report itself is written to the same database, so a counter outage
+ * means the write fails too, and refusing early would gain nothing.
+ */
+export async function enforceFeedbackBudget(roomId: string, now = Date.now()): Promise<void> {
+    await consumeGlobalBudget(`feedback:room:${roomId}:day`, {
+        windowMs: DAY_MS,
+        cap: capFromEnv('SPLIT_FEEDBACK_BUDGET_PER_ROOM_DAILY', FEEDBACK_BUDGET_PER_ROOM_DAILY_DEFAULT),
+        onDbError: 'allow',
+        exhausted: new ApiError(429, 'RATE_LIMITED', 'this room has sent a lot of reports today — try again tomorrow'),
+        halfAlarm: false,
+        now,
+    })
+    await consumeGlobalBudget('feedback:day', {
+        windowMs: DAY_MS,
+        cap: capFromEnv('SPLIT_FEEDBACK_BUDGET_DAILY', FEEDBACK_BUDGET_DAILY_DEFAULT),
         onDbError: 'allow',
         now,
     })

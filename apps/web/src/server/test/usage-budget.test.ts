@@ -9,6 +9,7 @@ import { resetRateLimits } from '@/server/rateLimit'
 import { POST as postRoom } from '@/app/api/rooms/route'
 import { POST as postImport } from '@/app/api/import/route'
 import { POST as scanParse } from '@/app/api/rooms/[slug]/receipt-parse/route'
+import { POST as postFeedback } from '@/app/api/rooms/[slug]/feedback/route'
 import { SIMPLE_GROUP } from '@/lib/__fixtures__/splitwise'
 import { parseSplitwiseCsv } from '@/lib/splitwise-csv'
 import type { ApiError, RoomStateWithMember } from '@/lib/api-types'
@@ -22,6 +23,8 @@ const BUDGET_ENV = [
     'SPLIT_SCAN_BUDGET_NEW_ROOM_DAILY',
     'SPLIT_SCAN_BUDGET_ESTABLISHED_HOURLY',
     'SPLIT_SCAN_BUDGET_ESTABLISHED_DAILY',
+    'SPLIT_FEEDBACK_BUDGET_PER_ROOM_DAILY',
+    'SPLIT_FEEDBACK_BUDGET_DAILY',
 ] as const
 const savedEnv = Object.fromEntries(BUDGET_ENV.map((name) => [name, process.env[name]]))
 const priorV2 = process.env.NEXT_PUBLIC_SPLIT_V2_ENABLED
@@ -274,5 +277,56 @@ describe('receipt scan budget', () => {
         expect(refused.status).toBe(503)
         expect(refused.body.error.code).toBe('SCAN_UNAVAILABLE')
         expect(fetchMock).not.toHaveBeenCalled()
+    })
+})
+
+const sendFeedback = async (slug: string, ip: string) => {
+    const response = await postFeedback(
+        new Request(`${BASE}/api/rooms/${slug}/feedback`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+            body: JSON.stringify({
+                message: 'The total looks wrong after an edit.',
+                consent: { confirmed: true, diagnostics: false, roomSnapshot: false, screenshot: false },
+            }),
+        }),
+        { params: Promise.resolve({ slug }) }
+    )
+    return { status: response.status, body: (await response.json()) as ApiError }
+}
+
+describe('feedback budget', () => {
+    it('limits reports per room per day without spending the global budget once it is over', async () => {
+        process.env.SPLIT_FEEDBACK_BUDGET_PER_ROOM_DAILY = '2'
+        process.env.SPLIT_FEEDBACK_BUDGET_DAILY = '3'
+        const busy = (await createRoom('203.0.1.10')).body.room.slug
+        const other = (await createRoom('203.0.2.10')).body.room.slug
+
+        // Different addresses: the per-IP limiter does not apply, the room limit does.
+        expect((await sendFeedback(busy, '203.0.3.10')).status).toBe(201)
+        expect((await sendFeedback(busy, '203.0.4.10')).status).toBe(201)
+        const refused = await sendFeedback(busy, '203.0.5.10')
+        expect(refused.status).toBe(429)
+        expect(refused.body.error.code).toBe('RATE_LIMITED')
+
+        expect((await sendFeedback(other, '203.0.6.10')).status).toBe(201)
+        expect(await prisma.feedbackReport.count()).toBe(3)
+    })
+
+    it('applies a daily ceiling across rooms', async () => {
+        process.env.SPLIT_FEEDBACK_BUDGET_DAILY = '1'
+        const first = (await createRoom('203.0.1.10')).body.room.slug
+        const second = (await createRoom('203.0.2.10')).body.room.slug
+
+        expect((await sendFeedback(first, '203.0.3.10')).status).toBe(201)
+        const refused = await sendFeedback(second, '203.0.4.10')
+        expect(refused.status).toBe(429)
+        expect(refused.body.error.code).toBe('GLOBAL_BUDGET_EXHAUSTED')
+        expect(await prisma.feedbackReport.count()).toBe(1)
+    })
+
+    it('spends no budget on a guessed slug', async () => {
+        expect((await sendFeedback('no-such-room-aaaaaaaaaaaaaaaaaaaaaa', '203.0.3.10')).status).toBe(404)
+        expect(await prisma.usageBudget.count({ where: { key: { startsWith: 'feedback:' } } })).toBe(0)
     })
 })

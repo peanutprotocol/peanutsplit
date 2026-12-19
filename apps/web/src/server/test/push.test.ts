@@ -563,6 +563,30 @@ describe('send pipeline', () => {
         expect(left.map((s) => s.endpoint)).toEqual([FCM('live-phone')])
     })
 
+    it('never sends to a stored endpoint outside the allowlist', async () => {
+        const fixture = await makeRoom()
+        await seedSubscription(fixture.roomId, fixture.friend.id, 'https://evil.example/push')
+        await seedSubscription(fixture.roomId, fixture.friend.id, 'https://user@fcm.googleapis.com/fcm/send/x')
+        await seedSubscription(fixture.roomId, fixture.friend.id, FCM('live-phone'))
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        sendNotification.mockResolvedValue({ statusCode: 201 })
+
+        expect(await expenseEvent(fixture, 'expense-1')).toEqual({ status: 'sent', delivered: 1, pruned: 0 })
+        expect(sendNotification).toHaveBeenCalledTimes(1)
+        expect(sendNotification.mock.calls[0][0].endpoint).toBe(FCM('live-phone'))
+        expect(warn).toHaveBeenCalledWith('[split] push skipped disallowed endpoints', { count: 2 })
+    })
+
+    it('claims nothing when every stored endpoint is outside the allowlist', async () => {
+        const fixture = await makeRoom()
+        await seedSubscription(fixture.roomId, fixture.friend.id, 'https://evil.example/push')
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        expect(await expenseEvent(fixture, 'expense-1')).toEqual({ status: 'skipped', reason: 'no-targets' })
+        expect(sendNotification).not.toHaveBeenCalled()
+        expect(await prisma.notificationSend.count()).toBe(0)
+    })
+
     it('keeps a channel that failed for any other reason, and marks the send failed', async () => {
         const fixture = await makeRoom()
         await seedSubscription(fixture.roomId, fixture.friend.id, FCM('friend-phone'))
