@@ -2,6 +2,7 @@
  * The RoomState envelope. Every mutation returns one of these so the client
  * seeds its cache in a single hop and never has to re-derive money client-side.
  */
+import { isLookupSafeSlug } from '@/server/slug'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/server/db'
@@ -197,6 +198,7 @@ function withRemovalState(room: BaseRoomWithRelations): RoomWithRelations {
 }
 
 export async function loadRoom(slug: string, db: RoomReader = prisma): Promise<RoomWithRelations> {
+    if (!isLookupSafeSlug(slug)) throw notFound('room not found')
     const room = await db.room.findUnique({ where: { slug }, ...roomArgs })
     if (!room) throw notFound('room not found')
     return withRemovalState(room)

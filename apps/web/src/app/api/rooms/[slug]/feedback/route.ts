@@ -1,4 +1,5 @@
 import { MAX_FEEDBACK_REQUEST_BYTES } from '@/lib/feedback-contract'
+import { isLookupSafeSlug } from '@/server/slug'
 import { prisma } from '@/server/db'
 import { persistFeedbackReport } from '@/server/feedback'
 import { feedbackReportSchema } from '@/server/feedbackValidation'
@@ -32,6 +33,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         )
         const { slug } = await ctx.params
         const room = await meterRoomLookup(request, async () => {
+            if (!isLookupSafeSlug(slug)) throw notFound('room not found')
             const found = await prisma.room.findUnique({ where: { slug }, select: { id: true } })
             if (!found) throw notFound('room not found')
             return found

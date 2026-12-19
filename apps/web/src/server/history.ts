@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { isLookupSafeSlug } from '@/server/slug'
 import { Prisma } from '@prisma/client'
 import type { RoomHistoryPage } from '@/lib/api-types'
 import { prisma } from '@/server/db'
@@ -398,6 +399,7 @@ const PAGE_SIZE = 50
 const INT64_MAX = 9223372036854775807n
 
 export async function roomHistoryBySlug(slug: string, cursor?: string | null): Promise<RoomHistoryPage> {
+    if (!isLookupSafeSlug(slug)) throw notFound('room not found')
     const room = await prisma.room.findUnique({ where: { slug }, select: { id: true } })
     if (!room) throw notFound('room not found')
 

@@ -6,6 +6,7 @@
  * `+N` overflow, the unknown-slug fallback — are unit-testable without booting
  * a rasterizer.
  */
+import { isLookupSafeSlug } from '@/server/slug'
 import { getTranslator } from '@/i18n/t'
 import { prisma } from '@/server/db'
 import { formatMinor } from '@/server/money'
@@ -312,6 +313,7 @@ export function toRoomCard(
  * because a broken unfurl is what a stale link looks like to a whole group chat.
  */
 export async function loadRoomCard(slug: string): Promise<RoomCardData | null> {
+    if (!isLookupSafeSlug(slug)) return null
     const room = await prisma.room.findUnique({
         where: { slug },
         select: {

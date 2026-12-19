@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db'
+import { isLookupSafeSlug } from '@/server/slug'
 import { labelForOrdinal } from '@/server/history'
 import { notFound } from '@/server/http'
 import { ROOM_CAPABILITY_REDACTION, redactRoomCapability, sanitizeExportValue } from '@/lib/export-sanitizer'
@@ -175,6 +176,7 @@ export async function roomHistoryExportBySlug(
     slug: string,
     exportedAt = new Date().toISOString()
 ): Promise<{ body: string; filename: string }> {
+    if (!isLookupSafeSlug(slug)) throw notFound('room not found')
     // Explicit selection is a security boundary: actorDeviceHash and the live
     // slug are never materialized in the export object in the first place.
     const room = await prisma.room.findUnique({
