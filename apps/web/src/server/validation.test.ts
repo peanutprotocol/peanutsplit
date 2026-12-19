@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodeRoomDrawing } from '@/lib/room-drawing'
+import * as validation from '@/server/validation'
 import {
     createMemberSchema,
     createRoomSchema,
@@ -469,6 +470,57 @@ describe('model money normalization', () => {
     it('rejects unsafe, fractional, negative and implausibly large model numbers', () => {
         for (const amount of [-1, 1.5, Number.MAX_SAFE_INTEGER, '9'.repeat(13)]) {
             expect(modelAmountMinor.safeParse(amount).success).toBe(false)
+        }
+    })
+})
+
+describe('hostile input', () => {
+    // zod 4 runs refinements even after a lower check rejected the value, so a
+    // refinement that assumes clean input can throw instead of reporting an
+    // issue — a 500 (or a lost receipt scan) where a 400 belongs. Every exported
+    // schema must answer garbage with a failed parse, never an exception.
+    const garbage: unknown[] = [
+        'x',
+        1,
+        null,
+        [],
+        {},
+        [null],
+        [{}],
+        [{ memberId: 1, amountMinor: 'abc' }],
+        [{ memberId: 'a', weight: '-1' }],
+        [{ sourceName: 'a', costMinor: 'x', shares: [{ memberName: 'a', amountMinor: 'x' }] }],
+    ]
+    type Parser = { safeParse: (input: unknown) => unknown }
+    const isParser = (value: unknown): value is Parser =>
+        typeof (value as { safeParse?: unknown } | null)?.safeParse === 'function'
+    const schemas = Object.entries(validation).flatMap(([name, value]): [string, Parser][] =>
+        isParser(value) ? [[name, value]] : []
+    )
+
+    it.each(schemas)('%s never throws', (_name, schema) => {
+        for (const value of garbage) {
+            for (const splitMode of ['EQUAL', 'EXACT', 'SHARES', undefined]) {
+                const shaped = {
+                    description: 'd',
+                    amountMinor: value,
+                    costMinor: value,
+                    currency: 'EUR',
+                    paidById: value,
+                    splitMode,
+                    participantIds: value,
+                    exactShares: value,
+                    weightedShares: value,
+                    kind: 'tip',
+                    label: value,
+                    members: value,
+                    expenses: value,
+                    roomName: value,
+                    creatorName: 'a',
+                }
+                expect(() => schema.safeParse(value)).not.toThrow()
+                expect(() => schema.safeParse(shaped)).not.toThrow()
+            }
         }
     })
 })
