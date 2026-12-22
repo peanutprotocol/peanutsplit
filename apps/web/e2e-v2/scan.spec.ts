@@ -499,3 +499,33 @@ test('browser Back and Forward mirror scanner state without losing the drawer dr
     await expect(page.getByTestId('scan-camera')).toBeVisible()
     await expect(page.getByTestId('scan-item-label')).toHaveCount(0)
 })
+
+test('the camera opened while the drawer URL is still settling stays open and keeps its Back step', async ({
+    page,
+}) => {
+    test.setTimeout(90_000)
+    await mockCamera(page, 'ready')
+    const posted: Posted = {}
+    await stubTheModel(page, posted)
+    await makeRoom(page, 'Slow phone trip')
+
+    // A slow phone: the router renders `?add=1` well after the address bar shows it. Pushing the
+    // scanner's Back step inside that gap used to make nuqs fall back to the router's old query
+    // string, so the drawer read as closed for one render, which cancelled the scanner.
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await page.getByTestId('open-add-expense').click()
+    await expect(page.getByTestId('scan-bill')).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('scan-bill').click()
+    await expect(page.getByTestId('scan-camera')).toBeVisible({ timeout: 15_000 })
+    await expect
+        .poll(() => page.evaluate(() => typeof window.history.state?.peanutSplitScanner), { timeout: 15_000 })
+        .toBe('string')
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await expect(page.getByTestId('scan-camera')).toBeVisible()
+
+    await page.goBack()
+    await expect(page.getByTestId('scan-flow')).toHaveCount(0)
+    await expect(page.getByTestId('expense-description')).toBeVisible({ timeout: 15_000 })
+    expect(posted.calls ?? 0).toBe(0)
+})
