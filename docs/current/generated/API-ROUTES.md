@@ -3,7 +3,7 @@
 <!-- GENERATED FILE. Run `pnpm docs:generate`; do not hand-edit. -->
 
 Source: `apps/web/src/app/**/route.ts`  
-Input SHA-256: `524d5bdb18d60f7b84866d31822744c9241fa1c0206d01832cad54563203dc7e`
+Input SHA-256: `f4acb461d823b2a2ae604187891a926ed3a19b7f57b1f7283ca2e55089a0c992`
 
 Exported operations: 43
 

@@ -35,6 +35,7 @@ import { addMemberInLockedTransaction } from '@/server/rooms'
 import { memberToken, roomSlug } from '@/server/slug'
 import type { ImportIntoRoomBody, ImportRoomBody } from '@/server/validation'
 import type { CreatedMember } from '@/server/rooms'
+import { tokensEqual } from '@/server/tokenCompare'
 
 /** Same re-roll as `createRoom` — two rooms with the same name can collide on the random tail. */
 const SLUG_ATTEMPTS = 5
@@ -295,7 +296,7 @@ export async function importRoom(
         try {
             const slug = await writeRoom(body, rateTable, fingerprint, body.sourceFingerprint ?? null, token, request)
             const room = await loadRoom(slug)
-            const creator = room.members.find((m) => m.token === token)
+            const creator = room.members.find((m) => tokensEqual(m.token, token))
             // Unreachable: the creator is validated to be one of the members before we get here.
             if (!creator) throw new Error('imported room has no creator member')
             return { room, memberId: creator.id, memberToken: token }

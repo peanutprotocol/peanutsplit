@@ -16,7 +16,8 @@
  * the metadata-convention door and holds nothing but the convention's exports.
  */
 import { OG_CONTENT_TYPE, OG_SIZE } from '@/server/og/card'
-import { recapImageResponse } from '@/server/og/recapImage'
+import { recapBudgetFallback, recapImageResponse } from '@/server/og/recapImage'
+import { metadataRequest, spendRenderBudget } from '@/server/og/renderBudget'
 
 // Prisma + `fs` for the fonts: this cannot run on the edge.
 export const runtime = 'nodejs'
@@ -29,5 +30,6 @@ export const contentType = OG_CONTENT_TYPE
 
 export default async function RecapOgImage({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
+    if (!spendRenderBudget(await metadataRequest())) return recapBudgetFallback()
     return recapImageResponse(slug)
 }

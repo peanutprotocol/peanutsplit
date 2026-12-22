@@ -13,7 +13,7 @@ import {
 } from '@/server/history'
 import { notifyRoomWrite } from '@/server/push'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, memberIdForToken, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, memberIdForToken, toRoomState } from '@/server/roomState'
 import { addMemberInLockedTransaction } from '@/server/rooms'
 import { expenseSchema } from '@/server/validation'
 
@@ -34,7 +34,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug } = await ctx.params
         const body = expenseSchema.parse(await readJson(request))
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const token = memberTokenOf(request)
         // Read catalog FX before entering the transaction only when this pair
         // needs it. Manual custom rates, identity pairs, and validation failures

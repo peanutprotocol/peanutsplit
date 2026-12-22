@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import type { RoomHistoryPage } from '@/lib/api-types'
 import { prisma } from '@/server/db'
 import { ApiError, badRequest, notFound } from '@/server/http'
+import { tokensEqual } from '@/server/tokenCompare'
 
 export const ROOM_ACTIONS = [
     'history_started',
@@ -313,7 +314,7 @@ export function actorFromToken(
     token: string | null
 ): AuditActor {
     if (!token) return { memberId: null, memberName: null }
-    const member = members.find((candidate) => candidate.token === token && candidate.removedAt == null)
+    const member = members.find((candidate) => candidate.removedAt == null && tokensEqual(candidate.token, token))
     if (!member) {
         throw new ApiError(403, 'MEMBER_TOKEN_INVALID', 'this device is not signed in as an active member of this room')
     }
