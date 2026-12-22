@@ -4,7 +4,7 @@ import { publish } from '@/server/events'
 import { conflict, memberTokenOf, notFound, respond } from '@/server/http'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { memberToken } from '@/server/slug'
 import { isActiveMember } from '@/lib/members'
 
@@ -16,7 +16,7 @@ export const POST = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, memberId } = await ctx.params
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
 
         const result = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)

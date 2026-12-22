@@ -17,7 +17,7 @@ import { randomPersonaKey } from '@/lib/avatars'
 import { effectiveAvatarPaletteKey, separatedAvatarPaletteKeys } from '@/lib/avatar-palettes'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { activeMembers, isFormerMember } from '@/lib/members'
-import { balancesOf, loadRoom, toRoomState } from '@/server/roomState'
+import { balancesOf, loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { memberAvatarSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         const { slug, memberId } = await ctx.params
         const body = memberAvatarSchema.parse(await readJson(request))
 
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const member = room.members.find((candidate) => candidate.id === memberId)
         if (!member) throw notFound('member not found')
         if (isFormerMember(member)) throw notFound('member not found')
@@ -115,7 +115,7 @@ export const DELETE = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, memberId } = await ctx.params
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
 
         const result = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)

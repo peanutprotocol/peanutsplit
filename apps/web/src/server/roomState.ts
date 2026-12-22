@@ -212,8 +212,37 @@ export async function loadRoomById(id: string): Promise<RoomWithRelations> {
 
 export const roomStateBySlug = async (slug: string): Promise<RoomState> => toRoomState(await loadRoom(slug))
 
+const rosterArgs = {
+    include: { members: { orderBy: { createdAt: 'asc' } } },
+} satisfies Prisma.RoomDefaultArgs
+
+/** The room row and its full member directory, without the ledger. */
+export type RoomRoster = Prisma.RoomGetPayload<typeof rosterArgs>
+
+/**
+ * The room for a caller that needs its existence, id, currency or member
+ * tokens, but not its money. `loadRoom` reads every expense, share and reaction,
+ * which is most of a request's time in a long-lived room; a write that only
+ * needs the room id before taking the lock, or only checks a member token, must
+ * not pay that. Same not-found behaviour as `loadRoom`.
+ */
+export async function loadRoomRoster(slug: string, db: RoomReader = prisma): Promise<RoomRoster> {
+    if (!isLookupSafeSlug(slug)) throw notFound('room not found')
+    const room = await db.room.findUnique({ where: { slug }, ...rosterArgs })
+    if (!room) throw notFound('room not found')
+    return room
+}
+
+export async function loadRoomRosterById(id: string, db: RoomReader = prisma): Promise<RoomRoster> {
+    const room = await db.room.findUnique({ where: { id }, ...rosterArgs })
+    if (!room) throw notFound('room not found')
+    return room
+}
+
+type TokenMember = { id: string; token: string; removedAt: Date | null }
+
 /** The member a request is acting as, per `X-Member-Token`. Attribution only. */
-export function memberIdForToken(room: RoomWithRelations, token: string | null): string | null {
+export function memberIdForToken(room: { members: readonly TokenMember[] }, token: string | null): string | null {
     if (!token) return null
     return room.members.find((m) => m.token === token && isActiveMember(m))?.id ?? null
 }
@@ -226,7 +255,11 @@ export function memberIdForToken(room: RoomWithRelations, token: string | null):
  * Lives here beside `memberIdForToken` so the two readings of the same token sit
  * next to each other and nobody reaches for the wrong one.
  */
-export function assertProvenMember(room: RoomWithRelations, memberId: string, memberToken: string): void {
+export function assertProvenMember(
+    room: { members: readonly TokenMember[] },
+    memberId: string,
+    memberToken: string
+): void {
     const member = activeMember(room.members, memberId)
     if (!member || member.token !== memberToken) {
         throw new ApiError(403, 'MEMBER_TOKEN_INVALID', 'this device is not signed in as a member of this room')
