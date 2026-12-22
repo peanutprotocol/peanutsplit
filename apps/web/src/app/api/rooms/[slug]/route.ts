@@ -34,9 +34,9 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         const { slug } = await ctx.params
         const body = roomSettingsSchema.parse(await readJson(request))
         const initial = await loadRoomRoster(slug)
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const before = { name: room.name, theme: room.theme, emoji: room.emoji }
             const after = {
                 name: body.name ?? room.name,
@@ -71,12 +71,13 @@ export const PATCH = (request: Request, ctx: Ctx) =>
                     },
                 })
             }
-            return { changed, state: toRoomState(await loadRoom(slug, tx)) }
+            return changed
         })
         // Same placement rule as every other write: after the row committed, so
         // the refetch it triggers can only see the new settings. Without it a
         // room edit is the SLOWEST write in the product — a peer holding an open
         // stream polls at 45s, where before the stream existed it polled at 8s.
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        // After the commit: the full ledger is never loaded under the room lock.
+        return toRoomState(await loadRoom(slug))
     })

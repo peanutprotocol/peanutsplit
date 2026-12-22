@@ -16,9 +16,10 @@ export const DELETE = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, id } = await ctx.params
         const initial = await loadRoomRoster(slug)
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            // The lock protects the one row being deleted; nothing here reads money.
+            const room = await loadRoomRoster(slug, tx)
             const existing = await tx.settlement.findFirst({ where: { id, roomId: room.id } })
             if (!existing) throw notFound('settlement not found', 'SETTLEMENT_NOT_FOUND')
             if (!existing.deletedAt) {
@@ -37,10 +38,12 @@ export const DELETE = (request: Request, ctx: Ctx) =>
                         after: { ...existing, deletedAt },
                     },
                 })
-                return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+                return true
             }
-            return { changed: false, state: toRoomState(room) }
+            return false
         })
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        // Read once, after the commit, so the full ledger is never loaded while
+        // the room lock is held.
+        return toRoomState(await loadRoom(slug))
     })

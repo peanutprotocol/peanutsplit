@@ -21,9 +21,9 @@ export const POST = (request: Request, ctx: Ctx) =>
         })
         if (!initialExpense) throw notFound('expense not found', 'EXPENSE_NOT_FOUND')
 
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initialRoom.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const expense = await tx.expense.findFirst({
                 where: { id, roomId: room.id },
                 include: {
@@ -47,10 +47,11 @@ export const POST = (request: Request, ctx: Ctx) =>
                         after: expenseAuditSnapshot({ ...expense, deletedAt: null }),
                     },
                 })
-                return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+                return true
             }
-            return { changed: false, state: toRoomState(room) }
+            return false
         })
-        if (result.changed) publish(initialRoom.id)
-        return result.state
+        if (changed) publish(initialRoom.id)
+        // After the commit: the full ledger is never loaded under the room lock.
+        return toRoomState(await loadRoom(slug))
     })

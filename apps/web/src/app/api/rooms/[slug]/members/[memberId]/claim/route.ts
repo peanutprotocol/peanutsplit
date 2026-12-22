@@ -23,13 +23,16 @@ export const POST = (request: Request, ctx: Ctx) =>
     respond(async (): Promise<RoomStateWithMember> => {
         enforceRateLimit(request, WRITE_LIMIT, 'member-claim')
         const { slug, memberId } = await ctx.params
-        return prisma.$transaction(async (tx) => {
+        // The lock orders this read after any removal or token rotation in
+        // flight. Only the roster is needed for that; the RoomState is read
+        // after the transaction so the ledger is never loaded under the lock.
+        const member = await prisma.$transaction(async (tx) => {
             const room = await loadRoomRoster(slug, tx)
             await lockRoomWrite(tx, room.id)
-            const lockedRoom = await loadRoom(slug, tx)
+            const lockedRoom = await loadRoomRoster(slug, tx)
             const member = activeMember(lockedRoom.members, memberId)
             if (!member) throw notFound('member not found')
-
-            return { ...toRoomState(lockedRoom), memberId: member.id, memberToken: member.token }
+            return member
         })
+        return { ...toRoomState(await loadRoom(slug)), memberId: member.id, memberToken: member.token }
     })

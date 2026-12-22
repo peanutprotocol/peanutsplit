@@ -18,7 +18,7 @@ import {
     lockRoomWrite,
 } from '@/server/history'
 import { CATCH_UP_LIMIT, WRITE_LIMIT, enforceRateLimit, enforceRateLimitPreflight } from '@/server/rateLimit'
-import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
+import { loadLiveExpense, loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { expensePatchSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -57,16 +57,17 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         if (initialExpense.deletedAt) throw conflict('restore this expense before editing it', 'EXPENSE_DELETED')
 
         if ('operation' in body) {
-            const result = await prisma.$transaction(async (tx) => {
+            // Under the lock this reads the roster and the one expense, never
+            // the ledger; the RoomState is read once after the commit.
+            const changed = await prisma.$transaction(async (tx) => {
                 await lockRoomWrite(tx, initial.id)
-                const room = await loadRoom(slug, tx)
-                const previous = room.expenses.find((expense) => expense.id === id)
+                const room = await loadRoomRoster(slug, tx)
+                const previous = await loadLiveExpense(tx, room.id, id)
                 const changed = await changeEqualExpenseParticipant(tx, room, id, body)
-                if (!changed) return { changed: false, state: toRoomState(room) }
+                if (!changed) return false
                 if (!previous) throw conflict('restore this expense before editing it', 'EXPENSE_DELETED')
 
-                const updatedRoom = await loadRoom(slug, tx)
-                const updated = updatedRoom.expenses.find((expense) => expense.id === id)
+                const updated = await loadLiveExpense(tx, room.id, id)
                 if (!updated) throw conflict('the expense changed during catch-up', 'CATCH_UP_REVIEW_CONFLICT')
                 const createdFirstSharedBalance =
                     body.action === 'add'
@@ -90,14 +91,12 @@ export const PATCH = (request: Request, ctx: Ctx) =>
                         },
                     },
                 })
-                // The latch updates the room row after `updatedRoom` was loaded.
-                // Return the post-latch snapshot so the client that created the
-                // first real debt can hand directly to the post-aha share moment.
-                const finalRoom = createdFirstSharedBalance ? await loadRoom(slug, tx) : updatedRoom
-                return { changed: true, state: toRoomState(finalRoom) }
+                return true
             })
-            if (result.changed) publish(initial.id)
-            return result
+            if (changed) publish(initial.id)
+            // Read after the latch committed, so the client that created the
+            // first real debt can hand directly to the post-aha share moment.
+            return { changed, state: toRoomState(await loadRoom(slug)) }
         }
 
         if (!body.paidById || body.newPaidByName)
@@ -115,12 +114,12 @@ export const PATCH = (request: Request, ctx: Ctx) =>
             ? await getRateTable(initial.currency)
             : undefined
 
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const existing = await findExpense(room, id, tx)
             if (existing.deletedAt) throw conflict('restore this expense before editing it', 'EXPENSE_DELETED')
-            const previous = room.expenses.find((expense) => expense.id === id)
+            const previous = await loadLiveExpense(tx, room.id, id)
             if (!previous) throw conflict('restore this expense before editing it', 'EXPENSE_DELETED')
             // Pre-revision bundles send no baseline and keep editing until they reload.
             const staleRevision =
@@ -169,7 +168,7 @@ export const PATCH = (request: Request, ctx: Ctx) =>
             })
             const changed = JSON.stringify(expenseAuditValues(previous)) !== JSON.stringify(expenseAuditValues(after))
             // A stale request that matches the stored expense is a retry after a lost response.
-            if (!changed) return { changed: false, state: toRoomState(room) }
+            if (!changed) return false
             if (staleRevision) throw editConflict()
             // Shares are rebuilt wholesale: an edit must behave exactly like a
             // fresh write, or EQUAL splits keep stale per-member amounts.
@@ -203,10 +202,11 @@ export const PATCH = (request: Request, ctx: Ctx) =>
                     after,
                 },
             })
-            return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+            return true
         })
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        // After the commit: the full ledger is never loaded under the room lock.
+        return toRoomState(await loadRoom(slug))
     })
 
 /** Soft delete — the client shows a 6s Undo that calls /api/rooms/:slug/expenses/:id/restore.
@@ -216,13 +216,13 @@ export const DELETE = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, id } = await ctx.params
         const initial = await loadRoomRoster(slug)
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const existing = await findExpense(room, id, tx)
             if (!existing.deletedAt) {
                 const deletedAt = new Date()
-                const previous = room.expenses.find((expense) => expense.id === id)
+                const previous = await loadLiveExpense(tx, room.id, id)
                 if (!previous) throw conflict('restore this expense before deleting it', 'EXPENSE_DELETED')
                 await tx.expense.update({ where: { id }, data: { deletedAt } })
                 await appendRoomAuditEvent({
@@ -238,10 +238,11 @@ export const DELETE = (request: Request, ctx: Ctx) =>
                         after: expenseAuditSnapshot({ ...previous, deletedAt }),
                     },
                 })
-                return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+                return true
             }
-            return { changed: false, state: toRoomState(room) }
+            return false
         })
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        // After the commit: the full ledger is never loaded under the room lock.
+        return toRoomState(await loadRoom(slug))
     })

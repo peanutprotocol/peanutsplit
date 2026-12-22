@@ -25,7 +25,7 @@ import {
     weightedShares as apportionWeightedShares,
     type ShareDraft,
 } from '@/server/split'
-import type { RoomWithRelations } from '@/server/roomState'
+import type { RoomRoster, RoomWithRelations } from '@/server/roomState'
 import type { CatchUpExpenseBody, ExpenseBody } from '@/server/validation'
 import { activeMembers, isFormerMember } from '@/lib/members'
 
@@ -77,7 +77,7 @@ export async function latchFirstSharedBalance(
  */
 export async function changeEqualExpenseParticipant(
     tx: Prisma.TransactionClient,
-    room: RoomWithRelations,
+    room: RoomRoster,
     expenseId: string,
     body: CatchUpExpenseBody
 ): Promise<boolean> {
@@ -162,7 +162,7 @@ export async function changeEqualExpenseParticipant(
  * user-facing sentence is identical and three codes would be three catalog entries saying it.
  */
 const requireMember = (
-    room: RoomWithRelations,
+    room: RoomRoster,
     id: string,
     label: string,
     allowedFormerIds: ReadonlySet<string> = new Set()
@@ -204,7 +204,7 @@ export function expenseNeedsRateTable(
 }
 
 export async function buildExpense(
-    room: RoomWithRelations,
+    room: RoomRoster,
     body: ExpenseBody & { paidById: string },
     existing?: ExistingExpense,
     /** A table the caller already holds. The importer builds hundreds of expenses in one pass and

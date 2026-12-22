@@ -239,6 +239,69 @@ export async function loadRoomRosterById(id: string, db: RoomReader = prisma): P
     return room
 }
 
+/**
+ * Every member's net balance, folded by PostgreSQL instead of in Node.
+ *
+ * This is `balancesOf` restated as one aggregate over the same rows `loadRoom`
+ * reads: the room's live (`deletedAt IS NULL`) expenses credit their payer
+ * with `baseAmountMinor` and debit each share's member by `amountMinor`; live
+ * settlements credit `fromId` and debit `toId`. Shares of a deleted expense
+ * leave with it, exactly as they do in the loaded ledger. Every member of the
+ * roster starts at zero and an id outside the roster is ignored, which is
+ * `bump`'s rule. Sums are exact: PostgreSQL widens bigint sums to numeric and
+ * the result crosses the wire as text.
+ *
+ * It exists for writes that must check a balance while holding the room lock
+ * (marking a member Former, the settlement debt ceiling). Loading the whole
+ * ledger there held the lock for seconds in a long-lived room and, past ~15k
+ * expenses, ran out the 5 s transaction. `roomState.balances.test.ts` holds it
+ * equal to `balancesOf(loadRoom(...))` across randomized rooms.
+ */
+export async function roomBalances(
+    db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+    room: { id: string; members: readonly { id: string }[] }
+): Promise<Map<string, bigint>> {
+    const rows = await db.$queryRaw<{ memberId: string; net: string }[]>`
+        SELECT t."memberId", SUM(t.delta)::text AS net
+        FROM (
+            SELECT e."paidById" AS "memberId", e."baseAmountMinor"::numeric AS delta
+            FROM "split"."Expense" e
+            WHERE e."roomId" = ${room.id} AND e."deletedAt" IS NULL
+            UNION ALL
+            SELECT s."memberId", -(s."amountMinor"::numeric)
+            FROM "split"."ExpenseShare" s
+            JOIN "split"."Expense" e ON e."id" = s."expenseId"
+            WHERE e."roomId" = ${room.id} AND e."deletedAt" IS NULL
+            UNION ALL
+            SELECT st."fromId", st."amountMinor"::numeric
+            FROM "split"."Settlement" st
+            WHERE st."roomId" = ${room.id} AND st."deletedAt" IS NULL
+            UNION ALL
+            SELECT st."toId", -(st."amountMinor"::numeric)
+            FROM "split"."Settlement" st
+            WHERE st."roomId" = ${room.id} AND st."deletedAt" IS NULL
+        ) t
+        GROUP BY t."memberId"`
+    const net = new Map<string, bigint>(room.members.map((m) => [m.id, 0n]))
+    for (const row of rows) if (net.has(row.memberId)) net.set(row.memberId, BigInt(row.net))
+    return net
+}
+
+const liveExpenseArgs = {
+    include: roomArgs.include.expenses.include,
+} satisfies Prisma.ExpenseDefaultArgs
+
+/** One live expense exactly as it appears in `loadRoom(...).expenses` — the
+ *  same share and reaction order — or null when it is missing, soft-deleted,
+ *  or in another room. For writes that snapshot a single row under the lock. */
+export async function loadLiveExpense(
+    db: Pick<Prisma.TransactionClient, 'expense'>,
+    roomId: string,
+    id: string
+): Promise<RoomWithRelations['expenses'][number] | null> {
+    return db.expense.findFirst({ where: { id, roomId, deletedAt: null }, ...liveExpenseArgs })
+}
+
 type TokenMember = { id: string; token: string; removedAt: Date | null }
 
 /** The member a request is acting as, per `X-Member-Token`. Attribution only. */

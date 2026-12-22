@@ -6,7 +6,7 @@ import { parseMinor } from '@/server/money'
 import { notifyRoomWrite } from '@/server/push'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite, type PushRoomWriteEvent } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { balancesOf, loadRoom, loadRoomRoster, memberIdForToken, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, memberIdForToken, roomBalances, toRoomState } from '@/server/roomState'
 import { settlementSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -16,8 +16,6 @@ type Ctx = { params: Promise<{ slug: string }> }
 type SettlementWriteResult = {
     settlementId: string
     actorMemberId: string | null
-    fresh: Awaited<ReturnType<typeof loadRoom>>
-    state: ReturnType<typeof toRoomState>
 } & ({ created: true; event: PushRoomWriteEvent } | { created: false; event?: never })
 
 export const POST = (request: Request, ctx: Ctx) =>
@@ -37,7 +35,9 @@ export const POST = (request: Request, ctx: Ctx) =>
                 // critical section. Distinct keys cannot both spend the same
                 // pre-payment balance.
                 await lockRoomWrite(tx, room.id)
-                const lockedRoom = await loadRoom(slug, tx)
+                // Roster plus an in-database balance fold: the ledger itself is
+                // read once after the commit, never while the lock is held.
+                const lockedRoom = await loadRoomRoster(slug, tx)
 
                 // Idempotency precedes the debt ceiling: after the first write
                 // may be gone and the original token may have rotated, but a
@@ -54,8 +54,6 @@ export const POST = (request: Request, ctx: Ctx) =>
                             created: false,
                             settlementId: existing.id,
                             actorMemberId: null,
-                            fresh: lockedRoom,
-                            state: toRoomState(lockedRoom),
                         }
                     }
                 }
@@ -71,7 +69,7 @@ export const POST = (request: Request, ctx: Ctx) =>
                 if (body.fromId === body.toId)
                     throw badRequest('a settlement needs two different people', 'SETTLEMENT_SAME_MEMBER')
 
-                const balances = balancesOf(lockedRoom)
+                const balances = await roomBalances(tx, lockedRoom)
                 const payerDebt = -(balances.get(body.fromId) ?? 0n)
                 const payeeCredit = balances.get(body.toId) ?? 0n
                 const ceiling = payerDebt < payeeCredit ? payerDebt : payeeCredit
@@ -99,13 +97,10 @@ export const POST = (request: Request, ctx: Ctx) =>
                     after: settlement,
                 }
                 await appendRoomAuditEvent({ tx, request, roomId: lockedRoom.id, actor, event })
-                const fresh = await loadRoom(slug, tx)
                 return {
                     created: true,
                     settlementId: settlement.id,
                     actorMemberId,
-                    fresh,
-                    state: toRoomState(fresh),
                     event,
                 }
             })
@@ -119,13 +114,10 @@ export const POST = (request: Request, ctx: Ctx) =>
                     select: { roomId: true },
                 })
                 if (existing?.roomId === room.id) {
-                    const fresh = await loadRoom(slug)
                     result = {
                         created: false,
                         settlementId: body.clientKey,
-                        actorMemberId: memberIdForToken(fresh, token),
-                        fresh,
-                        state: toRoomState(fresh),
+                        actorMemberId: memberIdForToken(await loadRoomRoster(slug), token),
                     }
                 } else if (existing) {
                     throw conflict('request key is already in use', 'IDEMPOTENCY_KEY_REUSED')
@@ -137,15 +129,19 @@ export const POST = (request: Request, ctx: Ctx) =>
             }
         }
 
-        if (!result.created) return result.state
-        publish(room.id)
+        if (result.created) publish(room.id)
+        // Read once, after the commit: the full ledger is never loaded while
+        // the room lock is held.
+        const fresh = await loadRoom(slug)
+        const state = toRoomState(fresh)
+        if (!result.created) return state
         // Fire-and-forget, and only once the response value is ready — the
         // settlement is recorded whether or not anybody's phone hears about it.
         notifyRoomWrite({
-            room: result.fresh,
-            state: result.state,
+            room: fresh,
+            state,
             actorMemberId: result.actorMemberId,
             event: result.event,
         })
-        return result.state
+        return state
     }, 201)

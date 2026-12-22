@@ -21,14 +21,11 @@ export const POST = (request: Request, ctx: Ctx) =>
 
         const result = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const member = room.members.find((candidate) => candidate.id === memberId)
             if (!member) throw notFound('member not found')
             if (isActiveMember(member)) {
-                return {
-                    changed: false,
-                    response: { ...toRoomState(room), memberId: member.id, memberToken: member.token },
-                }
+                return { changed: false, memberId: member.id, memberToken: member.token }
             }
             const collision = await tx.member.findFirst({
                 where: {
@@ -57,12 +54,9 @@ export const POST = (request: Request, ctx: Ctx) =>
                     detail: { reusedMemberId: true, tokenRotated: true, claimedByCaller: true },
                 },
             })
-            const fresh = await loadRoom(slug, tx)
-            return {
-                changed: true,
-                response: { ...toRoomState(fresh), memberId: member.id, memberToken: token },
-            }
+            return { changed: true, memberId: member.id, memberToken: token }
         })
         if (result.changed) publish(initial.id)
-        return result.response
+        // After the commit: the full ledger is never loaded under the room lock.
+        return { ...toRoomState(await loadRoom(slug)), memberId: result.memberId, memberToken: result.memberToken }
     })

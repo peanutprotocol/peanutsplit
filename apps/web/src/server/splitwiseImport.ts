@@ -30,7 +30,7 @@ import { getRateTable, rateFrom } from '@/server/fx'
 import { badRequest, conflict } from '@/server/http'
 import { actorForMember, actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
 import { canPriceCode, isCatalogCode } from '@/server/money'
-import { loadRoom, type RoomWithRelations } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, type RoomRoster, type RoomWithRelations } from '@/server/roomState'
 import { addMemberInLockedTransaction } from '@/server/rooms'
 import { memberToken, roomSlug } from '@/server/slug'
 import type { ImportIntoRoomBody, ImportRoomBody } from '@/server/validation'
@@ -129,7 +129,7 @@ export function importSourceFingerprint(body: ImportFingerprintBody): string {
  * compatibility alias only: new batches keep both the original semantic
  * projection and the immutable upload fingerprint instead.
  */
-function mappedLegacyFingerprint(room: RoomWithRelations, body: ImportIntoRoomBody): string | null {
+function mappedLegacyFingerprint(room: RoomRoster, body: ImportIntoRoomBody): string | null {
     const targetNameBySource = new Map<string, string>()
     for (const mapping of body.members) {
         const targetName =
@@ -160,7 +160,7 @@ function mappedLegacyFingerprint(room: RoomWithRelations, body: ImportIntoRoomBo
     })
 }
 
-function legacyFingerprintCandidates(room: RoomWithRelations, body: ImportIntoRoomBody): string[] {
+function legacyFingerprintCandidates(room: RoomRoster, body: ImportIntoRoomBody): string[] {
     const direct = importSourceFingerprint(body)
     const mapped = mappedLegacyFingerprint(room, body)
     return mapped && mapped !== direct ? [direct, mapped] : [direct]
@@ -193,7 +193,7 @@ interface ImportRowProvenance {
  * through the ordinary expense builder so FX and exact-share reconciliation
  * keep one definition. */
 async function buildImportedExpenseRows(
-    room: RoomWithRelations,
+    room: RoomRoster,
     importedExpenses: ImportRoomBody['expenses'],
     bySourceName: ReadonlyMap<string, string>,
     createdById: string | null,
@@ -318,7 +318,7 @@ export async function importRoom(
  * compatibility fallback for clients and batches without source identity.
  */
 export async function importIntoRoom(
-    initialRoom: RoomWithRelations,
+    initialRoom: RoomRoster,
     body: ImportIntoRoomBody,
     request: Request = new Request('http://localhost'),
     actorToken: string | null = null
@@ -374,10 +374,14 @@ export async function importIntoRoom(
     const rateTable = knownBatch || !needsRateTable ? undefined : await getRateTable(initialRoom.currency)
     if (rateTable) assertImportCurrenciesPriceable(body.expenses, initialRoom.currency, rateTable)
 
-    return prisma.$transaction(
-        async (tx) => {
+    // Under the lock this reads the roster only: fingerprints, member mapping
+    // and every built row are checked against members and the room currency.
+    // The RoomState is read once after the commit, so a long-lived room's
+    // ledger is not loaded while the lock is held.
+    const outcome = await prisma.$transaction(
+        async (tx): Promise<Omit<ImportIntoRoomOutcome, 'room'>> => {
             await lockRoomWrite(tx, initialRoom.id)
-            let lockedRoom = await loadRoom(initialRoom.slug, tx)
+            let lockedRoom = await loadRoomRoster(initialRoom.slug, tx)
 
             // This comes before resolving ids or creating requested new names.
             // In particular, replaying `{ newMemberName: "Bea" }` after the
@@ -409,7 +413,6 @@ export async function importIntoRoom(
                     })
                 }
                 return {
-                    room: lockedRoom,
                     batchId: existing.id,
                     importedAt: existing.importedAt,
                     addedExpenses: existing.expenseCount,
@@ -481,7 +484,7 @@ export async function importIntoRoom(
                 bySourceName.set(sourceNameKey(mapping.sourceName), added.memberId)
             }
 
-            if (addedMemberIds.length > 0) lockedRoom = await loadRoom(initialRoom.slug, tx)
+            if (addedMemberIds.length > 0) lockedRoom = await loadRoomRoster(initialRoom.slug, tx)
             if (bySourceName.size !== body.members.length) throw new Error('import member mapping did not resolve')
 
             // `importedAt` is provenance truth: the actual server clock after
@@ -568,7 +571,6 @@ export async function importIntoRoom(
             })
 
             return {
-                room: await loadRoom(initialRoom.slug, tx),
                 batchId,
                 importedAt,
                 addedExpenses: rows.expenses.length,
@@ -578,6 +580,7 @@ export async function importIntoRoom(
         },
         { timeout: TRANSACTION_TIMEOUT_MS, maxWait: 10_000 }
     )
+    return { room: await loadRoom(initialRoom.slug), ...outcome }
 }
 
 async function writeRoom(
