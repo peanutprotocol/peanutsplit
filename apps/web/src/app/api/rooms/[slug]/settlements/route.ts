@@ -6,7 +6,14 @@ import { parseMinor } from '@/server/money'
 import { notifyRoomWrite } from '@/server/push'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite, type PushRoomWriteEvent } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, loadRoomRoster, memberIdForToken, roomBalances, toRoomState } from '@/server/roomState'
+import {
+    loadRoom,
+    loadRoomRoster,
+    memberIdForToken,
+    roomBalances,
+    toRoomState,
+    type RoomWithRelations,
+} from '@/server/roomState'
 import { settlementSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +23,10 @@ type Ctx = { params: Promise<{ slug: string }> }
 type SettlementWriteResult = {
     settlementId: string
     actorMemberId: string | null
-} & ({ created: true; event: PushRoomWriteEvent } | { created: false; event?: never })
+} & (
+    | { created: true; event: PushRoomWriteEvent; room: RoomWithRelations | null }
+    | { created: false; event?: never; room?: never }
+)
 
 export const POST = (request: Request, ctx: Ctx) =>
     respond(async () => {
@@ -35,8 +45,7 @@ export const POST = (request: Request, ctx: Ctx) =>
                 // critical section. Distinct keys cannot both spend the same
                 // pre-payment balance.
                 await lockRoomWrite(tx, room.id)
-                // Roster plus an in-database balance fold: the ledger itself is
-                // read once after the commit, never while the lock is held.
+                // Roster plus an in-database balance fold, not the ledger itself.
                 const lockedRoom = await loadRoomRoster(slug, tx)
 
                 // Idempotency precedes the debt ceiling: after the first write
@@ -97,8 +106,13 @@ export const POST = (request: Request, ctx: Ctx) =>
                     after: settlement,
                 }
                 await appendRoomAuditEvent({ tx, request, roomId: lockedRoom.id, actor, event })
+                // Without a client key a retry cannot be recognised, so the
+                // response is read before the commit: if that read fails, the
+                // write rolls back with it and the retry records it once.
+                const response = body.clientKey ? null : await loadRoom(slug, tx)
                 return {
                     created: true,
+                    room: response,
                     settlementId: settlement.id,
                     actorMemberId,
                     event,
@@ -130,9 +144,9 @@ export const POST = (request: Request, ctx: Ctx) =>
         }
 
         if (result.created) publish(room.id)
-        // Read once, after the commit: the full ledger is never loaded while
-        // the room lock is held.
-        const fresh = await loadRoom(slug)
+        // Read once, after the commit: for a keyed write, which is every write
+        // our own client makes, the ledger is never loaded under the room lock.
+        const fresh = result.room ?? (await loadRoom(slug))
         const state = toRoomState(fresh)
         if (!result.created) return state
         // Fire-and-forget, and only once the response value is ready — the

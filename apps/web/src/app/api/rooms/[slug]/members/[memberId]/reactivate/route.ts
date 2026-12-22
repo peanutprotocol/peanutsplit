@@ -6,7 +6,7 @@ import { actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/hi
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { memberToken } from '@/server/slug'
-import { isActiveMember } from '@/lib/members'
+import { activeMember, isActiveMember } from '@/lib/members'
 import type { RoomStateWithMember } from '@/lib/api-types'
 
 export const dynamic = 'force-dynamic'
@@ -19,14 +19,12 @@ export const POST = (request: Request, ctx: Ctx) =>
         const { slug, memberId } = await ctx.params
         const initial = await loadRoomRoster(slug)
 
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
             const room = await loadRoomRoster(slug, tx)
             const member = room.members.find((candidate) => candidate.id === memberId)
             if (!member) throw notFound('member not found')
-            if (isActiveMember(member)) {
-                return { changed: false, memberId: member.id, memberToken: member.token }
-            }
+            if (isActiveMember(member)) return false
             const collision = await tx.member.findFirst({
                 where: {
                     roomId: room.id,
@@ -38,8 +36,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             })
             if (collision) throw conflict('another active member already uses this name', 'MEMBER_NAME_CONFLICT')
 
-            const token = memberToken()
-            await tx.member.update({ where: { id: member.id }, data: { removedAt: null, token } })
+            await tx.member.update({ where: { id: member.id }, data: { removedAt: null, token: memberToken() } })
             await appendRoomAuditEvent({
                 tx,
                 request,
@@ -54,9 +51,14 @@ export const POST = (request: Request, ctx: Ctx) =>
                     detail: { reusedMemberId: true, tokenRotated: true, claimedByCaller: true },
                 },
             })
-            return { changed: true, memberId: member.id, memberToken: token }
+            return true
         })
-        if (result.changed) publish(initial.id)
+        if (changed) publish(initial.id)
         // After the commit: the full ledger is never loaded under the room lock.
-        return { ...toRoomState(await loadRoom(slug)), memberId: result.memberId, memberToken: result.memberToken }
+        // Another device can remove this member again before the read, so the
+        // token comes from the snapshot it is returned with, never from above.
+        const room = await loadRoom(slug)
+        const member = activeMember(room.members, memberId)
+        if (!member) throw notFound('member not found')
+        return { ...toRoomState(room), memberId: member.id, memberToken: member.token }
     })

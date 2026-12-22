@@ -13,7 +13,7 @@ import {
 } from '@/server/history'
 import { notifyRoomWrite } from '@/server/push'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, loadRoomRoster, memberIdForToken, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, memberIdForToken, toRoomState, type RoomWithRelations } from '@/server/roomState'
 import { addMemberInLockedTransaction } from '@/server/rooms'
 import { expenseSchema } from '@/server/validation'
 
@@ -25,7 +25,10 @@ type ExpenseWriteResult = {
     expenseId: string
     actorMemberId: string | null
     createdFirstSharedBalance: boolean
-} & ({ created: true; event: PushRoomWriteEvent } | { created: false; event?: never })
+} & (
+    | { created: true; event: PushRoomWriteEvent; room: RoomWithRelations | null }
+    | { created: false; event?: never; room?: never }
+)
 
 export const POST = (request: Request, ctx: Ctx) =>
     respond(async () => {
@@ -50,8 +53,7 @@ export const POST = (request: Request, ctx: Ctx) =>
                 // have PostgreSQL cascade it away with the member.
                 await lockRoomWrite(tx, room.id)
                 // The roster is every invariant this write checks (payer and
-                // participants are current members). The ledger is read once
-                // after the commit, never while the lock is held.
+                // participants are current members), so the ledger is not read.
                 let lockedRoom = await loadRoomRoster(slug, tx)
 
                 // A lost-response retry must return before creating another
@@ -142,8 +144,13 @@ export const POST = (request: Request, ctx: Ctx) =>
                         : {}),
                 }
                 await appendRoomAuditEvent({ tx, request, roomId: lockedRoom.id, actor, event })
+                // Without a client key a retry cannot be recognised, so the
+                // response is read before the commit: if that read fails, the
+                // write rolls back with it and the retry records it once.
+                const response = body.clientKey ? null : await loadRoom(slug, tx)
                 return {
                     created: true,
+                    room: response,
                     expenseId: expense.id,
                     actorMemberId,
                     event,
@@ -177,9 +184,9 @@ export const POST = (request: Request, ctx: Ctx) =>
         // Everyone with the room open refetches now instead of up to 8s from now.
         // Same placement rule as the push below: after the write committed.
         if (result.created) publish(room.id)
-        // Read once, after the commit: the full ledger is never loaded while
-        // the room lock is held.
-        const fresh = await loadRoom(slug)
+        // Read once, after the commit: for a keyed write, which is every write
+        // our own client makes, the ledger is never loaded under the room lock.
+        const fresh = result.room ?? (await loadRoom(slug))
         const state = toRoomState(fresh)
         if (!result.created) return { ...state, createdFirstSharedBalance: result.createdFirstSharedBalance }
         // After the response value exists, never before it: a push service that

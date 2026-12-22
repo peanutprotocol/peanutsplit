@@ -4,7 +4,7 @@
  */
 import { isLookupSafeSlug } from '@/server/slug'
 import { createHash } from 'node:crypto'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/server/db'
 import { ApiError, notFound } from '@/server/http'
 import { expenseRevision } from '@/server/history'
@@ -197,15 +197,38 @@ function withRemovalState(room: BaseRoomWithRelations): RoomWithRelations {
     }
 }
 
-export async function loadRoom(slug: string, db: RoomReader = prisma): Promise<RoomWithRelations> {
+/**
+ * The room and its whole ledger, from one database snapshot.
+ *
+ * Prisma reads each relation with its own query, and under Read Committed each
+ * of those sees whatever has committed by then: an edit landing in between
+ * gives the old expense total with the new shares, balances that do not sum to
+ * zero. Repeatable Read holds every query to the first one's snapshot. It takes
+ * no lock, and a read-only transaction cannot fail to serialize.
+ *
+ * Keep the callback form: Prisma 6 runs `$transaction([oneQuery], options)`
+ * without any transaction and silently drops the isolation level. The limits
+ * are far above the defaults (5 s, 2 s) so a very long ledger or a busy pool is
+ * no likelier to fail here than in a plain read.
+ */
+function readRoomSnapshot(where: Prisma.RoomWhereUniqueInput): Promise<BaseRoomWithRelations | null> {
+    return prisma.$transaction((tx) => tx.room.findUnique({ where, ...roomArgs }), {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        maxWait: 10_000,
+        timeout: 60_000,
+    })
+}
+
+/** Pass `tx` only while holding the room lock, which keeps other writers out. */
+export async function loadRoom(slug: string, tx?: RoomReader): Promise<RoomWithRelations> {
     if (!isLookupSafeSlug(slug)) throw notFound('room not found')
-    const room = await db.room.findUnique({ where: { slug }, ...roomArgs })
+    const room = await (tx ? tx.room.findUnique({ where: { slug }, ...roomArgs }) : readRoomSnapshot({ slug }))
     if (!room) throw notFound('room not found')
     return withRemovalState(room)
 }
 
 export async function loadRoomById(id: string): Promise<RoomWithRelations> {
-    const room = await prisma.room.findUnique({ where: { id }, ...roomArgs })
+    const room = await readRoomSnapshot({ id })
     if (!room) throw notFound('room not found')
     return withRemovalState(room)
 }
