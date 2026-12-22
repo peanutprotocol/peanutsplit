@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import {
     MAX_SUBSCRIBERS_PER_ROOM,
     MAX_SUBSCRIBERS_TOTAL,
+    STREAM_GAUGE_MS,
     publish,
     resetEvents,
     subscribe,
@@ -106,5 +107,90 @@ describe('room event pub/sub', () => {
         }
         expect(subscriberCount()).toBe(MAX_SUBSCRIBERS_TOTAL)
         expect(subscribe('one-more-room', vi.fn())).toBeNull()
+    })
+})
+
+describe('open-stream gauge', () => {
+    let info: MockInstance<typeof console.info>
+    const lines = () => info.mock.calls.map((call) => String(call[0]))
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    })
+    afterEach(() => {
+        resetEvents()
+        info.mockRestore()
+        vi.useRealTimers()
+    })
+
+    it('starts no timer until the first stream opens', () => {
+        expect(vi.getTimerCount()).toBe(0)
+        vi.advanceTimersByTime(5 * STREAM_GAUGE_MS)
+        expect(info).not.toHaveBeenCalled()
+
+        subscribe('room-1', () => {})
+        subscribe('room-2', () => {})
+        expect(vi.getTimerCount()).toBe(1)
+    })
+
+    it('writes one counts-only line a minute while streams are open', () => {
+        subscribe('room-secret-a', () => {})
+        subscribe('room-secret-a', () => {})
+        subscribe('room-secret-b', () => {})
+
+        vi.advanceTimersByTime(STREAM_GAUGE_MS - 1)
+        expect(info).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+        expect(lines()).toEqual([`[streams] open=3 rooms=2 max_room=2 cap=${MAX_SUBSCRIBERS_TOTAL}`])
+
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        expect(info).toHaveBeenCalledTimes(2)
+        expect(lines().join('\n')).not.toContain('secret')
+    })
+
+    it('logs the drop to zero once, then goes quiet and stops its timer', () => {
+        const release = subscribe('room-1', () => {})
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        release?.()
+
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        expect(lines().at(-1)).toBe(`[streams] open=0 rooms=0 max_room=0 cap=${MAX_SUBSCRIBERS_TOTAL}`)
+        expect(vi.getTimerCount()).toBe(0)
+
+        vi.advanceTimersByTime(10 * STREAM_GAUGE_MS)
+        expect(info).toHaveBeenCalledTimes(2)
+    })
+
+    it('says nothing for a stream that opened and closed between two ticks', () => {
+        subscribe('room-1', () => {})?.()
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        expect(info).not.toHaveBeenCalled()
+        expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('restarts on the next subscribe after going idle, never stacking timers', () => {
+        subscribe('room-1', () => {})?.()
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        subscribe('room-1', () => {})
+        subscribe('room-1', () => {})
+        expect(vi.getTimerCount()).toBe(1)
+        vi.advanceTimersByTime(STREAM_GAUGE_MS)
+        expect(lines()).toEqual([`[streams] open=2 rooms=1 max_room=2 cap=${MAX_SUBSCRIBERS_TOTAL}`])
+    })
+
+    it('does not hold the process open', () => {
+        vi.useRealTimers()
+        const spy = vi.spyOn(globalThis, 'setInterval')
+        subscribe('room-1', () => {})
+        const timer = spy.mock.results[0]?.value as NodeJS.Timeout
+        expect(timer.hasRef()).toBe(false)
+        spy.mockRestore()
+    })
+
+    it('resetEvents clears the timer', () => {
+        subscribe('room-1', () => {})
+        resetEvents()
+        expect(vi.getTimerCount()).toBe(0)
     })
 })

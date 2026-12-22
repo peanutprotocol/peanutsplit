@@ -215,6 +215,10 @@ describe('GET /api/rooms/[slug]/events', () => {
             const room = await seedRoom('ski-trip-iii')
             vi.useFakeTimers()
             try {
+                // The open-stream gauge is one process-wide timer that outlives
+                // any single stream; start it first so the count below is this
+                // stream's own timers only.
+                subscribe('gauge-warmup', () => {})
                 const timersBefore = vi.getTimerCount()
                 const response = await openStream('ski-trip-iii', new AbortController().signal)
                 const reader = response.body!.getReader()
@@ -232,6 +236,10 @@ describe('GET /api/rooms/[slug]/events', () => {
             const room = await seedRoom('ski-trip-jjj')
             vi.useFakeTimers()
             try {
+                // The open-stream gauge is one process-wide timer that outlives
+                // any single stream; start it first so the count below is this
+                // stream's own timers only.
+                subscribe('gauge-warmup', () => {})
                 const timersBefore = vi.getTimerCount()
                 const controller = new AbortController()
                 const response = await openStream('ski-trip-jjj', controller.signal)
