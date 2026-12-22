@@ -22,7 +22,14 @@ import { describe, expect, it } from 'vitest'
 import { buildExpense, expenseNeedsRateTable, type ExistingExpense } from '@/server/expenses'
 import type { RateTable } from '@/server/fx'
 import { ApiError } from '@/server/http'
-import { convertMinorAtRate, decimalsOf, quantiseRate, STATIC_USD_PER_UNIT } from '@/server/money'
+import {
+    convertMinorAtRate,
+    decimalsOf,
+    quantiseRate,
+    RATE_SCALE,
+    scaleRate,
+    STATIC_USD_PER_UNIT,
+} from '@/server/money'
 import type { RoomWithRelations } from '@/server/roomState'
 import { sumShares } from '@/server/split'
 import type { ExpenseBody } from '@/server/validation'
@@ -84,6 +91,16 @@ function convertAtOldScale(amountMinor: bigint, from: string, to: string, rate: 
     if (from === to) return amountMinor
     const num = amountMinor * BigInt(Math.round(rate * Number(OLD_RATE_SCALE))) * 10n ** BigInt(decimalsOf(to))
     const den = OLD_RATE_SCALE * 10n ** BigInt(decimalsOf(from))
+    return (num + den / 2n) / den
+}
+
+/** Catalog conversion before it read the rate back at the column's 12 digits: every digit of the
+ *  double's 18-place expansion, including the binary noise below the 12th. Spelled out for the
+ *  same reason as `convertAtOldScale`. */
+function convertAtFullExpansion(amountMinor: bigint, from: string, to: string, rate: number): bigint {
+    if (from === to) return amountMinor
+    const num = amountMinor * scaleRate(rate) * 10n ** BigInt(decimalsOf(to))
+    const den = RATE_SCALE * 10n ** BigInt(decimalsOf(from))
     return (num + den / 2n) / den
 }
 
@@ -679,8 +696,11 @@ describe('the stored rate is the rate that priced the expense', () => {
                     )
                     const fromColumn = convertMinorAtRate(amountMinor, from, to, Number(created.fxRate))
                     if (fromColumn !== created.baseAmountMinor) moved++
-                    // Converting at the raw quote, which is what the create used to do.
-                    if (convertMinorAtRate(amountMinor, from, to, quoted) !== fromColumn) wouldHaveMoved++
+                    // Converting at the raw quote, which is what the create used to do, against what
+                    // the edit path then did with the column, both in the arithmetic of that time.
+                    const createdThen = convertAtFullExpansion(amountMinor, from, to, quoted)
+                    const editedThen = convertAtFullExpansion(amountMinor, from, to, Number(created.fxRate))
+                    if (createdThen !== editedThen) wouldHaveMoved++
                 }
             })
         )
@@ -825,9 +845,10 @@ describe('a row written at the old 1e9 rate scale', () => {
             })
         )
         expect(rewritten).toBe(0)
-        // 1.186% of 52 800. Asserted, not printed: if a later change starts recomputing these
-        // rows, this number is the evidence that it moved real balances.
-        expect(wouldHaveBeenRewritten).toBe(626)
+        // 1.152% of 52 800 (626 before catalog conversion read the rate at the column's 12
+        // digits). Asserted, not printed: if a later change starts recomputing these rows, this
+        // number is the evidence that it moved real balances.
+        expect(wouldHaveBeenRewritten).toBe(608)
     })
 
     /** The reviewer's case: $48 685.98 into a CHF room, stored as 4 346 963 by the old code and

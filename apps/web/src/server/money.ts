@@ -94,9 +94,9 @@ const RATE_DIGITS = 18
  * `Math.round(rate * Number(RATE_SCALE))` — that multiply loses the low digits of a small rate at
  * exactly the scale that made raising it worthwhile.
  */
-export function scaleRate(rate: number): bigint {
+export function scaleRate(rate: number, digits: number = RATE_DIGITS): bigint {
     if (!Number.isFinite(rate)) throw new Error(`rate is not a finite number: ${rate}`)
-    const fixed = rate.toFixed(RATE_DIGITS)
+    const fixed = rate.toFixed(digits)
     // `toFixed` gives up and returns exponential notation past 1e21. No real rate is anywhere
     // near that, so this is a loud stop rather than a case to handle.
     if (fixed.includes('e')) throw new Error(`rate is too large to scale: ${rate}`)
@@ -115,6 +115,17 @@ export function scaleRate(rate: number): bigint {
  * the rate that wrote a row and the rate read back out of it are two different numbers.
  */
 export const FX_RATE_DIGITS = 12
+
+/**
+ * A catalog rate exactly as the `fxRate` column stores it, scaled to `RATE_SCALE`.
+ *
+ * Every catalog rate is rounded to 12 decimals before it prices anything, but the double holding
+ * it is only the nearest binary value: 0.18 is 0.17999999999999999334. Scaling all 18 digits of
+ * that expansion converted R$0.25 at 0.18 to $0.04 instead of the half-up $0.05, because an exact
+ * half fell just below one half. Reading 12 digits gives back the decimal the ledger records, so
+ * a conversion is the stored rate times the amount, rounded once.
+ */
+export const scaleStoredRate = (rate: number): bigint => scaleRate(rate, FX_RATE_DIGITS)
 
 /** A stored Decimal rate as plain, compact text. Decimal.js switches to exponent notation for
  *  values at or below 1e-7, but the public/manual-rate contract deliberately does not accept
@@ -170,8 +181,9 @@ export function parseManualFxRate(value: string): ManualFxRate | null {
 
 /**
  * Convert at an exact manual Decimal(24,12) rate. This is deliberately separate
- * from `convertMinorAtRate`: catalog FX keeps its existing Number/1e18 behavior,
- * while a reviewed manual decimal is multiplied as the exact rational stored.
+ * from `convertMinorAtRate`: catalog FX takes a Number rate and reads back its 12
+ * stored decimals, while a reviewed manual decimal is multiplied as the exact
+ * rational stored.
  */
 export function convertMinorAtManualFxRate(amountMinor: bigint, from: string, to: string, rate: ManualFxRate): bigint {
     if (from === to) return amountMinor
@@ -190,7 +202,7 @@ export function convertMinorAtManualFxRate(amountMinor: bigint, from: string, to
  */
 export function convertMinorAtRate(amountMinor: bigint, from: string, to: string, rate: number): bigint {
     if (from === to) return amountMinor
-    const num = amountMinor * scaleRate(rate) * 10n ** BigInt(decimalsOf(to))
+    const num = amountMinor * scaleStoredRate(rate) * 10n ** BigInt(decimalsOf(to))
     const den = RATE_SCALE * 10n ** BigInt(decimalsOf(from))
     const neg = num < 0n
     const abs = neg ? -num : num

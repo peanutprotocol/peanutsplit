@@ -2,7 +2,7 @@
  * Share maths. Every mode guarantees the same invariant: the shares sum to the
  * room-currency total exactly, so balances always net to zero.
  */
-import { decimalsOf, MANUAL_FX_RATE_SCALE, RATE_SCALE, scaleRate, type ManualFxRate } from '@/server/money'
+import { decimalsOf, MANUAL_FX_RATE_SCALE, RATE_SCALE, scaleStoredRate, type ManualFxRate } from '@/server/money'
 
 export interface ShareDraft {
     memberId: string
@@ -132,7 +132,7 @@ export function exactShares(
     // the exact rational value that total rounded from.
     const rateScale = typeof rate === 'number' ? RATE_SCALE : MANUAL_FX_RATE_SCALE
     const scaledRate =
-        expenseCurrency === baseCurrency ? rateScale : typeof rate === 'number' ? scaleRate(rate) : rate.scaled
+        expenseCurrency === baseCurrency ? rateScale : typeof rate === 'number' ? scaleStoredRate(rate) : rate.scaled
     const numeratorScale = scaledRate * 10n ** BigInt(decimalsOf(baseCurrency))
     const denominator = rateScale * 10n ** BigInt(decimalsOf(expenseCurrency))
 
