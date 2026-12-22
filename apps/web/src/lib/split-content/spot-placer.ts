@@ -1,4 +1,4 @@
-import { DOODLE_NAMES, type DoodleName } from '@/components/ui/doodles'
+import { DOODLE_NAMES, type CoreDoodleName } from '@/components/ui/doodle-names'
 import type { Chapter } from './chapter-tokens'
 import { pick } from './seed'
 
@@ -15,12 +15,12 @@ const DOODLE_NAME_SET = new Set<string>(DOODLE_NAMES)
  * category icons (454 total keys, 154 usable) — enforced here in code rather than trusted to the
  * curation below, so a typo below drops silently instead of shipping a broken doodle name.
  */
-function verifiedPool(candidates: readonly string[]): readonly DoodleName[] {
-    return candidates.filter((name): name is DoodleName => DOODLE_NAME_SET.has(name) && !EXPENSE_PREFIX.test(name))
+function verifiedPool(candidates: readonly string[]): readonly CoreDoodleName[] {
+    return candidates.filter((name): name is CoreDoodleName => DOODLE_NAME_SET.has(name) && !EXPENSE_PREFIX.test(name))
 }
 
 /** Curated per chapter from the 154 non-`expense_` names — art, not the per-expense icon set. */
-export const CHAPTER_DOODLE_POOLS: Record<Chapter, readonly DoodleName[]> = {
+export const CHAPTER_DOODLE_POOLS: Record<Chapter, readonly CoreDoodleName[]> = {
     trips: verifiedPool([
         'plane',
         'suitcase',
@@ -119,7 +119,7 @@ export const CHAPTER_DOODLE_POOLS: Record<Chapter, readonly DoodleName[]> = {
 }
 
 /** The doodle name a chosen index draws, deterministic per page and per index within it. */
-export function spotDoodle(seed: number, chapter: Chapter, index: number): DoodleName {
+export function spotDoodle(seed: number, chapter: Chapter, index: number): CoreDoodleName {
     const pool = CHAPTER_DOODLE_POOLS[chapter]
     return pool[pick(seed, `spot-doodle:${index}`, pool.length)]
 }

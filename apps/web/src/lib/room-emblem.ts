@@ -1,4 +1,4 @@
-import { isDoodleName, type DoodleName } from '@/components/ui/doodles'
+import { isDoodleName, type DoodleName } from '@/components/ui/doodle-names'
 import { isRoomDrawing } from '@/lib/room-drawing'
 import { FALLBACK_DOODLE, roomDoodleFor } from '@/lib/room-doodle'
 

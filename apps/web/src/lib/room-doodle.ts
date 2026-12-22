@@ -1,4 +1,4 @@
-import { isDoodleName, type DoodleName } from '@/components/ui/doodles'
+import { isDoodleName, type DoodleName } from '@/components/ui/doodle-names'
 import { kebab } from '@/lib/slugify'
 
 /**

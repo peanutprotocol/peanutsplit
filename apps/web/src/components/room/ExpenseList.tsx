@@ -32,6 +32,7 @@ import { dayLabel, expenseRowLabel, groupByDay } from '@/lib/dates'
 import { matchExpenseCategory } from '@/lib/expense-category'
 import { Button } from '@/components/ui/Button'
 import { Doodle } from '@/components/ui/Doodle'
+import { SubjectDoodle } from '@/components/ui/SubjectDoodle'
 import { Money } from './Money'
 import { ReactionBar } from './ReactionBar'
 import { SettlementRow } from './SettlementRow'
@@ -88,7 +89,7 @@ const ExpenseSubjectArt = memo(function ExpenseSubjectArt({
             data-expense-category={match.category.id}
             data-testid="expense-subject-doodle"
         >
-            <Doodle name={subject.doodle} size={44} weight={1.4} />
+            <SubjectDoodle name={subject.doodle} size={44} weight={1.4} />
         </span>
     )
 })

@@ -1,9 +1,9 @@
 import { type SVGProps } from 'react'
 import { cn } from '@/lib/cn'
-import { DOODLE, type DoodleName } from './doodles'
+import type { CoreDoodleName } from './doodle-names'
+import { CORE_DOODLE } from './doodle-paths-core'
 
-export interface DoodleProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
-    name: DoodleName
+export interface DoodleFrameProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
     size?: number
     /** In 32-box units, not pixels. Lower it for anything drawn large. */
     weight?: number
@@ -17,8 +17,12 @@ export interface DoodleProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
     label?: string
 }
 
+export interface DoodleProps<Name extends string = CoreDoodleName> extends DoodleFrameProps {
+    name: Name
+}
+
 /**
- * One drawing from `doodles.ts`, inline.
+ * One drawing from `doodle-paths-core.ts`, inline.
  *
  * Inline and not an `<img>` for one reason: `stroke="currentColor"`. A doodle takes the ink of
  * whatever it sits in, so the same asset works on cream, on the yellow band, and inverted inside
@@ -31,7 +35,28 @@ export interface DoodleProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
  * Not a client component and it must not become one — these render inside server components
  * (the read-more fold, the use-case cards) and are static markup with no behaviour.
  */
-export function Doodle({ name, size = 28, weight = 2, outline, label, className, style, ...props }: DoodleProps) {
+export function Doodle({ name, ...props }: DoodleProps) {
+    return <DoodleFrame d={CORE_DOODLE[name]} {...props} />
+}
+
+/**
+ * The `<svg>` every doodle renderer shares, so `<SubjectDoodle>` and `<LazyDoodle>` draw the same
+ * box and ink as `<Doodle>`. `d` is the drawing; without one the box still takes its size, which
+ * is what keeps a lazily loaded drawing from moving anything when it arrives.
+ *
+ * Only `<Doodle>`'s name type is limited to the core table, because the core table is the only one
+ * every page already has. The expense subjects are drawn through `SubjectDoodle.tsx`.
+ */
+export function DoodleFrame({
+    d,
+    size = 28,
+    weight = 2,
+    outline,
+    label,
+    className,
+    style,
+    ...props
+}: DoodleFrameProps & { d: string | undefined }) {
     return (
         <svg
             viewBox="0 0 32 32"
@@ -54,8 +79,8 @@ export function Doodle({ name, size = 28, weight = 2, outline, label, className,
             style={{ ...style, fill: 'none' }}
             {...props}
         >
-            {outline ? <path d={DOODLE[name]} stroke={outline.color} strokeWidth={outline.weight} /> : null}
-            <path d={DOODLE[name]} />
+            {d && outline ? <path d={d} stroke={outline.color} strokeWidth={outline.weight} /> : null}
+            {d ? <path d={d} /> : null}
         </svg>
     )
 }

@@ -2,11 +2,11 @@
 
 import { useRef, type RefObject } from 'react'
 import { useTranslations } from 'next-intl'
-import { CharacterSheet } from '@/components/room/CharacterSheet'
 import { MemberAvatar } from '@/components/room/MemberAvatar'
 import { RoomEmblem } from '@/components/room/RoomEmblem'
 import { RoomSwitcher } from '@/components/room/RoomSwitcher'
-import { SettingsSheet } from '@/components/room/SettingsSheet'
+import { CharacterSheet, SettingsSheet, ShareDrawer } from '@/components/room/room-surfaces'
+import { preloadOnIntent } from '@/components/ui/lazy-surface'
 import { Icon } from '@/components/ui/Icon'
 import type { ApiMember, ApiRoom, RoomState } from '@/lib/api-types'
 import type { MemberIdentity } from '@/lib/identity'
@@ -74,6 +74,7 @@ export function RoomHeader({
                     ref={headerSettingsRef}
                     type="button"
                     onClick={() => setSheets({ settings: true })}
+                    {...preloadOnIntent(SettingsSheet.preload)}
                     aria-label={t('openSettings')}
                     aria-haspopup="dialog"
                     aria-expanded={sheets.settings}
@@ -134,6 +135,7 @@ export function RoomHeader({
                 <button
                     type="button"
                     onClick={onShare}
+                    {...preloadOnIntent(ShareDrawer.preload)}
                     aria-label={t('shareRoomLink')}
                     data-testid="share-room"
                     className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-n-1 bg-white transition-transform active:translate-y-[2px]"

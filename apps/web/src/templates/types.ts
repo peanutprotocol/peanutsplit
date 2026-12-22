@@ -20,7 +20,7 @@
  * copy nothing checks.
  */
 
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 
 export interface TemplateFaq {
     question: string
@@ -37,7 +37,7 @@ export interface TemplateRoom {
      */
     currency?: string
     /** Stated rather than derived from the name, because the unfurl is drawn from it. */
-    emblem: DoodleName
+    emblem: CoreDoodleName
 }
 
 export interface RoomTemplate {

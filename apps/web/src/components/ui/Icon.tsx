@@ -1,7 +1,7 @@
 import { type FC, type SVGProps } from 'react'
 import { cn } from '@/lib/cn'
 import { Doodle } from './Doodle'
-import type { DoodleName } from './doodles'
+import type { CoreDoodleName } from './doodle-names'
 
 /**
  * App semantics mapped to the generated drawing set.
@@ -34,7 +34,7 @@ const iconDoodles = {
     link: 'link',
     undo: 'iconundo',
     settings: 'expense_settings',
-} as const satisfies Record<string, DoodleName>
+} as const satisfies Record<string, CoreDoodleName>
 
 export type IconName = keyof typeof iconDoodles
 

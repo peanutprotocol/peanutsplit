@@ -1,4 +1,4 @@
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 
 /**
  * The room theme catalog.
@@ -40,7 +40,7 @@ export interface RoomTheme {
     /** Small accents and selected swatches. Never a text or focus colour. */
     accent: string
     /** One drawing that gives the palette a name you can point at in the picker. */
-    motif: DoodleName
+    motif: CoreDoodleName
 }
 
 /**

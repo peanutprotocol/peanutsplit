@@ -1,4 +1,4 @@
-import { Doodle } from '@/components/ui/Doodle'
+import { LazyDoodle } from '@/components/ui/LazyDoodle'
 import { CustomRoomDrawing } from '@/components/ui/CustomRoomDrawing'
 import { roomEmblemDoodle } from '@/lib/room-emblem'
 import { decodeRoomDrawing } from '@/lib/room-drawing'
@@ -33,7 +33,8 @@ export function RoomEmblem({ value, name, size = 28, className }: RoomEmblemProp
     if (drawing) {
         return <CustomRoomDrawing strokes={drawing} width={size} height={size} className={className} />
     }
-    return <Doodle name={roomEmblemDoodle(value, name)} size={size} className={className} />
+    // Lazy, not <Doodle>: a stored emblem can be any drawing, an expense subject included.
+    return <LazyDoodle name={roomEmblemDoodle(value, name)} size={size} className={className} />
 }
 
 export default RoomEmblem

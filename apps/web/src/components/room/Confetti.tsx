@@ -2,8 +2,8 @@
 
 import { useMemo } from 'react'
 import { motion } from 'motion/react'
-import { Doodle } from '@/components/ui/Doodle'
-import { type DoodleName } from '@/components/ui/doodles'
+import { SubjectDoodle } from '@/components/ui/SubjectDoodle'
+import { type DoodleName } from '@/components/ui/doodle-names'
 import { cn } from '@/lib/cn'
 import { useMotionAllowed } from '@/lib/use-motion'
 
@@ -129,7 +129,7 @@ export function Confetti({
                             // A falling piece needs a heavy 3-unit line or it reads as a
                             // squiggle at 14px, and it inks itself `n-1` rather than taking
                             // the ink around it — confetti is not text.
-                            <Doodle name={pieceDoodle} size={14} weight={3} className="text-n-1" />
+                            <SubjectDoodle name={pieceDoodle} size={14} weight={3} className="text-n-1" />
                         )}
                     </motion.span>
                 )

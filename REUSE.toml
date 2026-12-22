@@ -81,10 +81,15 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "ISC AND MIT"
 
-# The generated doodle module aggregates Squirrel Labs drawings with the Lucide-derived geometries
-# above, so it carries all three licenses at once. Regenerate with design/doodles/build.py.
+# The generated doodle modules aggregate Squirrel Labs drawings with the Lucide-derived geometries
+# above, so they carry all three licenses at once. Regenerate with design/doodles/build.py.
 [[annotations]]
-path = "apps/web/src/components/ui/doodles.ts"
+path = [
+  "apps/web/src/components/ui/doodles.ts",
+  "apps/web/src/components/ui/doodle-names.ts",
+  "apps/web/src/components/ui/doodle-paths-core.ts",
+  "apps/web/src/components/ui/doodle-paths-subjects.ts",
+]
 precedence = "override"
 SPDX-FileCopyrightText = [
   "Squirrel Labs Ltd",
