@@ -95,6 +95,46 @@ describe('official-host Peanut reference budget', () => {
                     value: 'https://peanut.me/send?utm_source=split&utm_medium=settle&code=squirrel&campaign=split',
                 },
                 { file: 'lib/domains.ts', value: 'split.peanut.me' },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/en/help/mercadopago-without-dni',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/en/pay-with/pix',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/es-419/help/mercadopago-without-dni',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/es-419/pay-with/pix',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/pt-br/help/mercadopago-without-dni',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/tools/argentina-tourist-payment-calculator',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'https://peanut.me/tools/brazil-pix-tourist-calculator',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'These pages are on peanut.me, from the company that runs Peanut Split.',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'Estas páginas están en peanut.me, de la empresa que opera Peanut Split.',
+                },
+                {
+                    file: 'lib/peanut-travel-links.ts',
+                    value: 'Esta página está no peanut.me, da empresa que opera o Peanut Split.',
+                },
                 { file: 'lib/recent-rooms.ts', value: 'split.peanut.me' },
                 { file: 'lib/recent-rooms.ts', value: 'www.split.peanut.me' },
                 { file: 'lib/seo.ts', value: 'https://peanut.me/' },

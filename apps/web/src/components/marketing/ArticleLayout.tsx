@@ -6,6 +6,7 @@ import { JsonLd } from './JsonLd'
 import { Breadcrumbs } from './Breadcrumbs'
 import { SiteFooter } from './SiteFooter'
 import { LanguageLinks } from './LanguageLinks'
+import { TravelLinks } from './TravelLinks'
 import { howToSchema } from '@/lib/howto-schema'
 import { absoluteUrl, articleSchema, breadcrumbSchema, faqSchema, formatDate, type Breadcrumb } from '@/lib/seo'
 import type { Locale } from '@/i18n/locales'
@@ -74,6 +75,8 @@ export async function ArticleLayout({
                     articleBody
                 )}
             </article>
+
+            <TravelLinks slug={doc.slug} locale={doc.locale} />
 
             <LanguageLinks path={basePathFor(doc.collection, doc.slug)} current={doc.locale} available={translations} />
 
