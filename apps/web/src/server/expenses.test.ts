@@ -928,4 +928,47 @@ describe('a row written at the old 1e9 rate scale', () => {
         )
         expect(checked).toBe(PAIRS.length * 40)
     })
+
+    /** R$0.54 at 0.18 into a USD room, split R$0.52 / R$0.02. The full 18-digit rate stored 9¢ / 1¢;
+     *  the column's 12 digits apportion the same 10¢ as 10¢ / 0¢. */
+    describe('with EXACT shares the current arithmetic would apportion differently', () => {
+        const row = {
+            ...rowOf({ amountMinor: 54n, currency: 'BRL', baseAmountMinor: 10n, fxRate: '0.180000000000' }),
+            shares: [
+                { memberId: 'ana', enteredAmountMinor: 52n, amountMinor: 9n },
+                { memberId: 'bea', enteredAmountMinor: 2n, amountMinor: 1n },
+            ],
+        }
+        const edit = async (exact: [string, string][], existing: ExistingExpense = row) => {
+            const write = await buildExpense(
+                roomIn('USD'),
+                body({
+                    currency: 'BRL',
+                    amountMinor: exact.reduce((sum, [, amount]) => sum + BigInt(amount), 0n).toString(),
+                    description: 'renamed',
+                    splitMode: 'EXACT',
+                    exactShares: exact.map(([memberId, amountMinor]) => ({ memberId, amountMinor })),
+                }),
+                existing,
+                staticTableFor('USD')
+            )
+            return Object.fromEntries(write.shares.map((share) => [share.memberId, share.amountMinor]))
+        }
+
+        it('keeps every share on a description-only edit, whatever order the client sends', async () => {
+            expect(await edit([['ana', '52'], ['bea', '2']])).toEqual({ ana: 9n, bea: 1n }) // prettier-ignore
+            expect(await edit([['bea', '2'], ['ana', '52']])).toEqual({ ana: 9n, bea: 1n }) // prettier-ignore
+        })
+
+        it('apportions again when a member amount, a member or the total changes', async () => {
+            expect(await edit([['ana', '2'], ['bea', '52']])).toEqual({ ana: 1n, bea: 9n }) // prettier-ignore
+            expect(await edit([['ana', '52'], ['caro', '2']])).toEqual({ ana: 10n, caro: 0n }) // prettier-ignore
+            expect(await edit([['ana', '104'], ['bea', '4']])).toEqual({ ana: 19n, bea: 0n }) // prettier-ignore
+        })
+
+        it('does not carry stored shares that do not add up to the stored total', async () => {
+            const broken = { ...row, shares: [row.shares[0], { ...row.shares[1], amountMinor: 5n }] }
+            expect(await edit([['ana', '52'], ['bea', '2']], broken)).toEqual({ ana: 10n, bea: 0n }) // prettier-ignore
+        })
+    })
 })

@@ -181,7 +181,28 @@ const requireMember = (
 export type ExistingExpense = Pick<Expense, 'date' | 'currency' | 'fxRate' | 'amountMinor' | 'baseAmountMinor'> & {
     /** Present on route-backed edits. Optional keeps the pure FX helpers small. */
     paidById?: string
-    shares?: readonly { memberId: string }[]
+    shares?: readonly ({ memberId: string } & Partial<Pick<ShareDraft, 'amountMinor' | 'enteredAmountMinor'>>)[]
+}
+
+/**
+ * The stored EXACT shares, when an edit re-sends the same member amounts and the stored total is
+ * carried forward. Older rows were apportioned with more rate digits than the column keeps, so
+ * apportioning them again can move a minor unit between members. Returns null when anything about
+ * the split changed, or when the stored shares do not add up to the total.
+ */
+function unchangedExactShares(
+    existing: ExistingExpense,
+    entered: readonly { memberId: string; amountMinor: bigint }[]
+): ShareDraft[] | null {
+    const stored = new Map((existing.shares ?? []).map((share) => [share.memberId, share]))
+    if (stored.size !== entered.length) return null
+    const carried: ShareDraft[] = []
+    for (const { memberId, amountMinor } of entered) {
+        const share = stored.get(memberId)
+        if (share?.amountMinor === undefined || share.enteredAmountMinor !== amountMinor) return null
+        carried.push({ memberId, amountMinor: share.amountMinor, enteredAmountMinor: amountMinor, splitWeight: null })
+    }
+    return sumShares(carried) === existing.baseAmountMinor ? carried : null
 }
 
 /**
@@ -326,7 +347,9 @@ export async function buildExpense(
         const parsed = entered.map((s) => ({ memberId: s.memberId, amountMinor: parseMinor(s.amountMinor) }))
         const sum = parsed.reduce((a, s) => a + s.amountMinor, 0n)
         if (sum !== total) throw badRequest('exact shares must add up to the expense total', 'SHARES_DO_NOT_ADD_UP')
-        shares = exactShares(parsed, body.currency, room.currency, baseAmountMinor, customPair ? manualRate! : rate!)
+        shares =
+            (moneyUnchanged && unchangedExactShares(existing, parsed)) ||
+            exactShares(parsed, body.currency, room.currency, baseAmountMinor, customPair ? manualRate! : rate!)
     } else if (body.splitMode === 'PERCENTAGE' || body.splitMode === 'SHARES') {
         const entered = body.weightedShares ?? []
         if (entered.length === 0)
