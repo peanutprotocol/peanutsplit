@@ -11,6 +11,7 @@
  * neighbouring room whose rows must not leak in.
  */
 import { randomUUID } from 'node:crypto'
+import type { Prisma } from '@prisma/client'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { prisma, truncateAll } from '@/server/test/db'
 import { balancesOf, loadRoom, loadRoomRoster, loadRoomRosterById, roomBalances } from '@/server/roomState'
@@ -51,8 +52,8 @@ async function seedRoom(seed: number): Promise<{ slug: string }> {
     await prisma.member.createMany({ data: members })
     const ids = members.map((m) => m.id)
 
-    const expenses: Parameters<typeof prisma.expense.createMany>[0]['data'] = []
-    const shares: Parameters<typeof prisma.expenseShare.createMany>[0]['data'] = []
+    const expenses: Prisma.ExpenseCreateManyInput[] = []
+    const shares: Prisma.ExpenseShareCreateManyInput[] = []
     for (let e = 0, n = int(40); e < n; e++) {
         const id = randomUUID()
         const currency = pick(CURRENCIES)
@@ -81,7 +82,7 @@ async function seedRoom(seed: number): Promise<{ slug: string }> {
     await prisma.expense.createMany({ data: expenses })
     await prisma.expenseShare.createMany({ data: shares })
 
-    const settlements: Parameters<typeof prisma.settlement.createMany>[0]['data'] = []
+    const settlements: Prisma.SettlementCreateManyInput[] = []
     if (ids.length > 1) {
         for (let s = 0, n = int(12); s < n; s++) {
             const fromId = pick(ids)
