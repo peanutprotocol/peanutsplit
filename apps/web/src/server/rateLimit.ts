@@ -40,11 +40,32 @@ export const CATCH_UP_LIMIT: Limit = { capacity: 1200, windowMs: HOUR_MS }
  *  budget is empty, preflight rejects every lookup so a caller cannot use the
  *  limiter response itself to distinguish an existing room from a missing one. */
 export const LOOKUP_MISS_LIMIT: Limit = { capacity: 30, windowMs: HOUR_MS }
-/** Event streams. Thirty an hour is a phone reconnecting all day; it is nowhere
- *  near the 2000 process-wide slots, which is the point — one client must not be
- *  able to hold every SSE slot on the box and silently demote every other room
- *  in the container to the slow poll. */
-export const EVENTS_LIMIT: Limit = { capacity: 30, windowMs: HOUR_MS }
+/** Event streams. Streams end after fifteen minutes (`MAX_STREAM_MS` in the
+ *  events route), so one tab open all day re-opens about four times an hour
+ *  before any sleep/wake reconnects; sixty covers a household or a hotel wifi of
+ *  several such devices behind one address. It is still nowhere near the 2000
+ *  process-wide slots, which is the point — one client must not be able to hold
+ *  every SSE slot on the box and silently demote every other room in the
+ *  container to the slow poll. The lifetime also bounds what one address can
+ *  HOLD at once to roughly this burst plus a quarter hour of refill. */
+export const EVENTS_LIMIT: Limit = { capacity: 60, windowMs: HOUR_MS }
+/** Room reads (`GET /api/rooms/:slug`): a full room load plus the exact
+ *  settlement search, on every poll. One device polls at most every 8s while its
+ *  stream is down (450/hour) plus a refetch per poke and per focus, so 7200/hour
+ *  (two a second, sustained) covers more than a dozen devices behind one address
+ *  polling flat out. It only exists to stop one address looping the endpoint as
+ *  fast as the container will answer. */
+export const ROOM_READ_LIMIT: Limit = { capacity: 7200, windowMs: HOUR_MS }
+/** History export: every audit event in the room, pretty-printed, with no row
+ *  cap. A person exports by tapping a button; sixty an hour is a tap a minute. */
+export const HISTORY_EXPORT_LIMIT: Limit = { capacity: 60, windowMs: HOUR_MS }
+/** Card and unfurl renders (Satori + resvg), hits and misses alike. A room page
+ *  can show a few dozen card tiles and the service worker refetches them on each
+ *  view, and chat-app crawlers unfurl from shared addresses, so this is set far
+ *  above any person: 1200/hour is twenty renders a minute, sustained. Past it a
+ *  route serves a cached brand card instead of rendering — never a 429, which
+ *  would be a dead share button. */
+export const CARD_RENDER_LIMIT: Limit = { capacity: 1200, windowMs: HOUR_MS }
 /** Private support writes carry durable text and may carry a screenshot. Keep a
  * runaway form to five reports per caller and twenty per real room per day. */
 export const FEEDBACK_LIMIT: Limit = { capacity: 5, windowMs: HOUR_MS }
@@ -128,7 +149,7 @@ function isInternalHop(ip: string): boolean {
  * selection slides back to a caller-supplied hop and the bypass reopens. Revisit
  * here whenever the ingress path changes.
  */
-export function clientIp(request: Request): string {
+export function clientIp(request: Pick<Request, 'headers'>): string {
     const forwarded = request.headers.get('x-forwarded-for')
     if (forwarded) {
         const hops = forwarded
@@ -151,7 +172,7 @@ const rateLimited = () =>
     new ApiError(429, 'RATE_LIMITED', 'that was a lot of requests — give it a minute and try again')
 
 /** Throws a 429 the same way every other failure leaves a route. */
-export function enforceRateLimit(request: Request, limit: Limit, scope: string): void {
+export function enforceRateLimit(request: Pick<Request, 'headers'>, limit: Limit, scope: string): void {
     const now = Date.now()
     prune(now)
     const key = `${scope}:${clientIp(request)}`

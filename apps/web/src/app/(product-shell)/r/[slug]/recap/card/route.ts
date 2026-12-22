@@ -35,7 +35,8 @@
  * fetches with `cache: 'no-store'` and never sends a stale card; the deck's
  * `<img>` keeps the cache, which is right — a deck is a snapshot.
  */
-import { recapImageResponse } from '@/server/og/recapImage'
+import { recapBudgetFallback, recapImageResponse } from '@/server/og/recapImage'
+import { spendRenderBudget } from '@/server/og/renderBudget'
 import { enforceRateLimit, LOOKUP_MISS_LIMIT, LOOKUP_MISS_SCOPE } from '@/server/rateLimit'
 
 // Prisma + `fs` for the fonts: this cannot run on the edge.
@@ -45,6 +46,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
+    if (!spendRenderBudget(request)) return recapBudgetFallback()
 
     // Every slug answers 200, so the status code is not the oracle — but the
     // brand card versus a real recap still is, and guessing slugs against it has
