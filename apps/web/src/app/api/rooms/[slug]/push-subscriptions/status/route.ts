@@ -11,7 +11,7 @@
  */
 import { prisma } from '@/server/db'
 import { readJson, respond } from '@/server/http'
-import { assertProvenMember, loadRoom } from '@/server/roomState'
+import { assertProvenMember, loadRoomRoster } from '@/server/roomState'
 import { enforceRateLimit, meterRoomLookup, WRITE_LIMIT } from '@/server/rateLimit'
 import { pushStatusSchema } from '@/server/validation'
 
@@ -27,7 +27,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         // A guessed slug 404s here and a real slug with a bad token 403s, which is
         // a room-existence oracle. Its own 120/hour bucket would have widened the
         // 30/hour the miss limiter exists to enforce, so the miss goes there.
-        const room = await meterRoomLookup(request, () => loadRoom(slug))
+        const room = await meterRoomLookup(request, () => loadRoomRoster(slug))
         assertProvenMember(room, body.memberId, body.memberToken)
 
         const row = await prisma.pushSubscription.findUnique({
