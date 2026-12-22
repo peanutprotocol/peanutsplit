@@ -2,7 +2,7 @@ import { prisma } from '@/server/db'
 import { publish } from '@/server/events'
 import { memberTokenOf, readJson, respond } from '@/server/http'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
-import { WRITE_LIMIT, enforceRateLimit, meterRoomLookup } from '@/server/rateLimit'
+import { ROOM_READ_LIMIT, WRITE_LIMIT, enforceRateLimit, meterRoomLookup } from '@/server/rateLimit'
 import { loadRoom, loadRoomRoster, roomStateBySlug, toRoomState } from '@/server/roomState'
 import { roomSettingsSchema } from '@/server/validation'
 
@@ -12,6 +12,9 @@ type Ctx = { params: Promise<{ slug: string }> }
 
 export const GET = (request: Request, ctx: Ctx) =>
     respond(async () => {
+        // Before the lookup, so a drained read budget answers the same for every
+        // slug and says nothing about which rooms exist.
+        enforceRateLimit(request, ROOM_READ_LIMIT, 'room-read')
         const { slug } = await ctx.params
         return await meterRoomLookup(request, () => roomStateBySlug(slug))
     })

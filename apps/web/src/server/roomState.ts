@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/server/db'
 import { ApiError, notFound } from '@/server/http'
+import { tokensEqual } from '@/server/tokenCompare'
 import { expenseRevision } from '@/server/history'
 import { formatStoredFxRate } from '@/server/money'
 import { suggestedTransfers } from '@/server/settlement'
@@ -244,7 +245,7 @@ type TokenMember = { id: string; token: string; removedAt: Date | null }
 /** The member a request is acting as, per `X-Member-Token`. Attribution only. */
 export function memberIdForToken(room: { members: readonly TokenMember[] }, token: string | null): string | null {
     if (!token) return null
-    return room.members.find((m) => m.token === token && isActiveMember(m))?.id ?? null
+    return room.members.find((m) => isActiveMember(m) && tokensEqual(m.token, token))?.id ?? null
 }
 
 /**
@@ -261,7 +262,7 @@ export function assertProvenMember(
     memberToken: string
 ): void {
     const member = activeMember(room.members, memberId)
-    if (!member || member.token !== memberToken) {
+    if (!member || !tokensEqual(member.token, memberToken)) {
         throw new ApiError(403, 'MEMBER_TOKEN_INVALID', 'this device is not signed in as a member of this room')
     }
 }

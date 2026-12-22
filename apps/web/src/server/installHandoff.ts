@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { siteUrl } from '@/lib/site'
 import { prisma } from '@/server/db'
 import { ApiError, badRequest, readJson } from '@/server/http'
+import { tokensEqual } from '@/server/tokenCompare'
 
 export const INSTALL_HANDOFF_COOKIE = '__Host-ps-install-handoff'
 export const INSTALL_HANDOFF_READY_COOKIE = '__Host-ps-install-handoff-ready'
@@ -186,7 +187,7 @@ export async function redeemInstallHandoff(rawToken: string | null, now = new Da
         row.member?.roomId === row.roomId &&
         row.member.removedAt === null &&
         row.memberTokenHash !== null &&
-        memberProofHash(row.member.token) === row.memberTokenHash
+        tokensEqual(memberProofHash(row.member.token), row.memberTokenHash)
             ? row.member
             : null
     return {

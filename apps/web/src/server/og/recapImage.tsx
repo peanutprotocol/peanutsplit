@@ -24,6 +24,13 @@ import { ogFonts } from '@/server/og/fonts'
 import { loadRecap, toRecapCard } from '@/server/og/recapCard'
 import { RecapCard } from '@/server/og/recapCardArt'
 import { getTranslator } from '@/i18n/t'
+import { brandFallback } from '@/server/og/renderBudget'
+
+const recapBrandCard = <BrandCard lines={['ALL', 'SETTLED']} tagline="Split anything, settle up after." />
+
+/** The recap brand card for a caller over the render budget, replayed from memory. */
+export const recapBudgetFallback = (): Promise<Response> =>
+    brandFallback('recap', async () => new ImageResponse(recapBrandCard, { ...OG_SIZE, fonts: await ogFonts() }))
 
 /**
  * The recap PNG for a slug, always 200.
@@ -56,12 +63,9 @@ export async function recapImageResponse(slug: string, onLookupMiss?: () => void
     const card = lookup.recap ? toRecapCard(lookup.recap, await getTranslator(lookup.recap.locale ?? 'en')) : null
     const emojiSrc = card ? emblemDataUri(card.emblem) : null
 
-    return new ImageResponse(
-        card ? (
-            <RecapCard card={card} emojiSrc={emojiSrc} />
-        ) : (
-            <BrandCard lines={['ALL', 'SETTLED']} tagline="Split anything, settle up after." />
-        ),
-        { ...OG_SIZE, fonts, headers: { 'Cache-Control': OG_CACHE_CONTROL } }
-    )
+    return new ImageResponse(card ? <RecapCard card={card} emojiSrc={emojiSrc} /> : recapBrandCard, {
+        ...OG_SIZE,
+        fonts,
+        headers: { 'Cache-Control': OG_CACHE_CONTROL },
+    })
 }
