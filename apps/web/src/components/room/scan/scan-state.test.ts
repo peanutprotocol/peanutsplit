@@ -8,6 +8,7 @@
  * shrunken random one.
  */
 import { describe, expect, it } from 'vitest'
+import { toDateInputValue } from '@/lib/dates'
 import { emptyExpenseForm } from '@/lib/expense-form'
 import { addMinor } from '@/lib/money'
 import {
@@ -283,7 +284,11 @@ describe('toExpenseFormValues — the handoff', () => {
         expect(values.exactInputs).toEqual({ ana: '17.50', bo: '5.00' })
         expect(values.participantsTouched).toBe(true)
         expect(values.participantIds.sort()).toEqual(['ana', 'bo'])
-        expect(values.date.slice(0, 10)).toBe('2026-07-15')
+        // The receipt's day on the reader's own calendar. `values.date` is a UTC
+        // instant that keeps today's local time of day, so slicing its ISO string
+        // read the UTC day instead — wrong whenever the host clock and UTC were on
+        // different dates (Los Angeles every evening, Tokyo every morning).
+        expect(toDateInputValue(values.date)).toBe('2026-07-15')
         // The payer the user already picked survives the scan.
         expect(values.paidById).toBe('ana')
     })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ApiMember } from '@/lib/api-types'
 import {
     existingRoomMappingProblem,
@@ -116,7 +116,16 @@ describe('existing-room import member mapping', () => {
     })
 
     it('renders a durable import instant down to seconds and preserves an invalid server value', () => {
-        expect(formatImportedAt('2026-08-04T03:04:05.000Z', 'en-US')).toMatch(/03:04:05/)
-        expect(formatImportedAt('not-a-date', 'en-US')).toBe('not-a-date')
+        // The instant is shown in the reader's own zone (and names it), so the
+        // clock digits depend on the zone the suite runs in. Pin it.
+        vi.stubEnv('TZ', 'UTC')
+        try {
+            expect(formatImportedAt('2026-08-04T03:04:05.000Z', 'en-US')).toMatch(/03:04:05 AM UTC/)
+            vi.stubEnv('TZ', 'America/Sao_Paulo')
+            expect(formatImportedAt('2026-08-04T03:04:05.000Z', 'en-US')).toMatch(/12:04:05 AM GMT-3/)
+            expect(formatImportedAt('not-a-date', 'en-US')).toBe('not-a-date')
+        } finally {
+            vi.unstubAllEnvs()
+        }
     })
 })
