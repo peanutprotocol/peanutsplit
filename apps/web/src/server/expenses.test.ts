@@ -19,6 +19,7 @@
  */
 import { Prisma } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
+import { buildExpenseBody, expenseToFormValues } from '@/lib/expense-form'
 import { buildExpense, expenseNeedsRateTable, type ExistingExpense } from '@/server/expenses'
 import type { RateTable } from '@/server/fx'
 import { ApiError } from '@/server/http'
@@ -966,9 +967,59 @@ describe('a row written at the old 1e9 rate scale', () => {
             expect(await edit([['ana', '104'], ['bea', '4']])).toEqual({ ana: 19n, bea: 0n }) // prettier-ignore
         })
 
+        it('keeps the shares when the form leaves out a member who entered nothing', async () => {
+            const withZero = {
+                ...row,
+                shares: [...row.shares, { memberId: 'caro', enteredAmountMinor: 0n, amountMinor: 0n }],
+            }
+            const catalog = [{ code: 'BRL', decimals: 2 }] as unknown as Parameters<typeof expenseToFormValues>[1]
+            const stored = {
+                description: 'Dinner',
+                amountMinor: '54',
+                currency: 'BRL',
+                fxRate: '0.180000000000',
+                splitMode: 'EXACT',
+                paidById: 'ana',
+                date: '2026-08-01T00:00:00.000Z',
+                category: null,
+                shares: withZero.shares.map((share) => ({
+                    memberId: share.memberId,
+                    amountMinor: share.amountMinor.toString(),
+                    enteredAmountMinor: share.enteredAmountMinor.toString(),
+                    splitWeight: null,
+                })),
+            } as unknown as Parameters<typeof expenseToFormValues>[0]
+            const sent = buildExpenseBody(expenseToFormValues(stored, catalog), catalog).exactShares!
+            expect(sent.map((share) => share.memberId)).toEqual(['ana', 'bea'])
+            expect(await edit(sent.map((s) => [s.memberId, s.amountMinor]), withZero)).toEqual({ ana: 9n, bea: 1n }) // prettier-ignore
+        })
+
+        it('apportions again when a member who held money is left out', async () => {
+            const held = {
+                ...row,
+                shares: [
+                    { memberId: 'ana', enteredAmountMinor: 52n, amountMinor: 8n },
+                    { memberId: 'bea', enteredAmountMinor: 2n, amountMinor: 1n },
+                    { memberId: 'caro', enteredAmountMinor: 0n, amountMinor: 1n },
+                ],
+            }
+            expect(await edit([['ana', '52'], ['bea', '2']], held)).toEqual({ ana: 10n, bea: 0n }) // prettier-ignore
+        })
+
         it('does not carry stored shares that do not add up to the stored total', async () => {
             const broken = { ...row, shares: [row.shares[0], { ...row.shares[1], amountMinor: 5n }] }
             expect(await edit([['ana', '52'], ['bea', '2']], broken)).toEqual({ ana: 10n, bea: 0n }) // prettier-ignore
+        })
+
+        /** 1e17 centavos at 0.18: the old 18-digit rate stored one cent less than today's conversion,
+         *  so two floors at today's rate already exceed the total the edit has to keep. */
+        it('splits a carried total that today converts differently', async () => {
+            const total = 100_000_000_000_000_000n
+            const carried = 17_999_999_999_999_999n
+            const legacy = rowOf({ amountMinor: total, currency: 'BRL', baseAmountMinor: carried, fxRate: '0.18' })
+            const half = (total / 2n).toString()
+            const shares = await edit([['ana', half], ['bea', half]], legacy) // prettier-ignore
+            expect(shares).toEqual({ ana: 9_000_000_000_000_000n, bea: 8_999_999_999_999_999n })
         })
     })
 })

@@ -147,3 +147,22 @@ export function exactShares(
         }))
     )
 }
+
+/**
+ * EXACT shares of a stored total that today's rate arithmetic does not reproduce. Older rows were
+ * converted under another rounding rule, and on a large one the shares converted today can already
+ * exceed the total the row keeps. So the total is divided in proportion to the entered amounts,
+ * which always reconciles, instead of each amount being converted.
+ */
+export function exactSharesOfTotal(entered: readonly EnteredShare[], baseTotal: bigint): ShareDraft[] {
+    return apportionMinor(
+        baseTotal,
+        entered.reduce((sum, share) => sum + share.amountMinor, 0n),
+        entered.map((share) => ({
+            memberId: share.memberId,
+            enteredAmountMinor: share.amountMinor,
+            splitWeight: null,
+            numerator: baseTotal * share.amountMinor,
+        }))
+    )
+}
