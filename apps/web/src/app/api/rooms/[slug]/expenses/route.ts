@@ -11,9 +11,16 @@ import {
     lockRoomWrite,
     type PushRoomWriteEvent,
 } from '@/server/history'
-import { notifyRoomWrite } from '@/server/push'
+import { notifyEntry, notifyIfSettled, type PushEntry } from '@/server/push'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, loadRoomRoster, memberIdForToken, toRoomState, type RoomWithRelations } from '@/server/roomState'
+import {
+    loadRoom,
+    loadRoomRoster,
+    memberIdForToken,
+    toRoomState,
+    type RoomRoster,
+    type RoomWithRelations,
+} from '@/server/roomState'
 import { addMemberInLockedTransaction } from '@/server/rooms'
 import { expenseSchema } from '@/server/validation'
 
@@ -26,8 +33,8 @@ type ExpenseWriteResult = {
     actorMemberId: string | null
     createdFirstSharedBalance: boolean
 } & (
-    | { created: true; event: PushRoomWriteEvent; room: RoomWithRelations | null }
-    | { created: false; event?: never; room?: never }
+    | { created: true; roster: RoomRoster; entry: PushEntry; room: RoomWithRelations | null }
+    | { created: false; room?: never }
 )
 
 export const POST = (request: Request, ctx: Ctx) =>
@@ -151,9 +158,10 @@ export const POST = (request: Request, ctx: Ctx) =>
                 return {
                     created: true,
                     room: response,
+                    roster: lockedRoom,
+                    entry: { kind: 'expense_added', expense },
                     expenseId: expense.id,
                     actorMemberId,
-                    event,
                     createdFirstSharedBalance,
                 }
             })
@@ -182,21 +190,16 @@ export const POST = (request: Request, ctx: Ctx) =>
         }
 
         // Everyone with the room open refetches now instead of up to 8s from now.
-        // Same placement rule as the push below: after the write committed.
-        if (result.created) publish(room.id)
+        // Both only after the write committed, and before the read that can fail.
+        if (result.created) {
+            publish(room.id)
+            notifyEntry({ room: result.roster, actorMemberId: result.actorMemberId, entry: result.entry })
+        }
         // Read once, after the commit: for a keyed write, which is every write
         // our own client makes, the ledger is never loaded under the room lock.
         const fresh = result.room ?? (await loadRoom(slug))
         const state = toRoomState(fresh)
         if (!result.created) return { ...state, createdFirstSharedBalance: result.createdFirstSharedBalance }
-        // After the response value exists, never before it: a push service that
-        // times out must not turn a saved expense into a 500 for the person who
-        // saved it. `notifyRoomWrite` is void and swallows its own failures.
-        notifyRoomWrite({
-            room: fresh,
-            state,
-            actorMemberId: result.actorMemberId,
-            event: result.event,
-        })
+        notifyIfSettled({ room: fresh, state, actorMemberId: result.actorMemberId })
         return { ...state, createdFirstSharedBalance: result.createdFirstSharedBalance }
     }, 201)

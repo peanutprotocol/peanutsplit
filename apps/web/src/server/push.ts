@@ -16,11 +16,10 @@
  * With no VAPID keys configured the whole module is inert — it warns once and
  * every send returns `disabled`. That is the local-dev and self-hoster default.
  */
-import { Prisma, type PushSubscription as PushSubscriptionRow } from '@prisma/client'
+import { Prisma, type Expense, type PushSubscription as PushSubscriptionRow, type Settlement } from '@prisma/client'
 import webpush, { type RequestOptions, WebPushError } from 'web-push'
 import { prisma } from '@/server/db'
 import { isAllowedPushEndpoint } from '@/server/pushHosts'
-import type { PushRoomWriteEvent } from '@/server/history'
 import {
     allSettledPayload,
     expenseAddedPayload,
@@ -28,7 +27,7 @@ import {
     type NotificationTemplate,
     type PushPayload,
 } from '@/server/notifyCopy'
-import type { RoomWithRelations } from '@/server/roomState'
+import type { RoomRoster } from '@/server/roomState'
 import type { RoomState } from '@/lib/api-types'
 
 /** A 20-expense entry session must not fire 20 pushes. Post-delivery coalescing
@@ -130,7 +129,7 @@ export async function claimSend(
 }
 
 interface SendRoomEventInput {
-    room: RoomWithRelations
+    room: Pick<RoomRoster, 'id'>
     template: NotificationTemplate
     /** Whoever caused the event — excluded from delivery. Null when the writer
      *  sent no member token, in which case everyone subscribed gets it. */
@@ -248,81 +247,71 @@ export function isAllSettled(state: RoomState): boolean {
     return Object.values(state.balances).every((net) => BigInt(net) === 0n)
 }
 
+/** The entry a push describes, straight from the write that committed it. */
+export type PushEntry =
+    | {
+          kind: 'expense_added'
+          expense: Pick<Expense, 'id' | 'createdById' | 'description' | 'amountMinor' | 'currency'>
+      }
+    | { kind: 'settlement_recorded'; settlement: Pick<Settlement, 'id' | 'fromId' | 'toId' | 'amountMinor'> }
+
 /**
- * The one call the route handlers make. Synchronous and void by construction:
- * the response value is already built by the time this runs, and a push service
- * timing out must never turn a saved expense into a 500 for the person who
- * saved it.
+ * Tell the others about one new entry. Call it as soon as the write has
+ * committed, before the response is read: it needs only the roster the write
+ * already held, so a failed read cannot lose the push. The retry after such a
+ * failure finds the entry already there and never gets this far.
+ *
+ * Void on purpose, like `notifyIfSettled`. A push service that times out must
+ * not turn a saved entry into a 500 for the person who saved it.
  */
-export function notifyRoomWrite(input: {
-    room: RoomWithRelations
-    state: RoomState
-    actorMemberId: string | null
-    event: PushRoomWriteEvent
-}): void {
-    const { room, state, actorMemberId, event } = input
-    const nameOf = (id: string | null | undefined) => room.members.find((m) => m.id === id)?.name ?? null
-    const roomRef = { slug: room.slug, name: room.name, emoji: room.emoji, currency: room.currency }
-
-    if (event.kind === 'expense_added') {
-        const expense = room.expenses.find((e) => e.id === event.expenseId)
-        if (expense) {
-            fireAndForget(
-                sendRoomEvent({
-                    room,
-                    template: 'expense_added',
-                    actorMemberId,
-                    eventId: expense.id,
-                    buildPayload: (sendId) =>
-                        expenseAddedPayload({
-                            room: roomRef,
-                            roomId: room.id,
-                            sendId,
-                            actorName: nameOf(expense.createdById),
-                            description: expense.description,
-                            amountMinor: expense.amountMinor.toString(),
-                            currency: expense.currency,
-                        }),
-                })
-            )
-        }
-    } else {
-        const settlement = room.settlements.find((s) => s.id === event.settlementId)
-        if (settlement) {
-            fireAndForget(
-                sendRoomEvent({
-                    room,
-                    template: 'settlement_recorded',
-                    actorMemberId,
-                    eventId: settlement.id,
-                    buildPayload: (sendId) =>
-                        settlementRecordedPayload({
-                            room: roomRef,
-                            roomId: room.id,
-                            sendId,
-                            fromName: nameOf(settlement.fromId),
-                            toName: nameOf(settlement.toId),
-                            amountMinor: settlement.amountMinor.toString(),
-                        }),
-                })
-            )
-        }
+export function notifyEntry(input: { room: RoomRoster; actorMemberId: string | null; entry: PushEntry }): void {
+    const { room, actorMemberId, entry } = input
+    const nameOf = (id: string | null) => room.members.find((m) => m.id === id)?.name ?? null
+    const eventId = entry.kind === 'expense_added' ? entry.expense.id : entry.settlement.id
+    const buildPayload = (sendId: string): PushPayload => {
+        const base = { room: roomRefOf(room), roomId: room.id, sendId }
+        return entry.kind === 'expense_added'
+            ? expenseAddedPayload({
+                  ...base,
+                  actorName: nameOf(entry.expense.createdById),
+                  description: entry.expense.description,
+                  amountMinor: entry.expense.amountMinor.toString(),
+                  currency: entry.expense.currency,
+              })
+            : settlementRecordedPayload({
+                  ...base,
+                  fromName: nameOf(entry.settlement.fromId),
+                  toName: nameOf(entry.settlement.toId),
+                  amountMinor: entry.settlement.amountMinor.toString(),
+              })
     }
-
-    // "Transition" is derived, not tracked: the room is settled now, and the
-    // per-room-per-day dedupe key is what keeps it from being announced again
-    // every time somebody adds and clears another debt the same afternoon.
-    if (isAllSettled(state)) {
-        fireAndForget(
-            sendRoomEvent({
-                room,
-                template: 'all_settled',
-                actorMemberId,
-                buildPayload: (sendId) => allSettledPayload({ room: roomRef, roomId: room.id, sendId }),
-            })
-        )
-    }
+    fireAndForget(sendRoomEvent({ room, template: entry.kind, actorMemberId, eventId, buildPayload }))
 }
+
+/**
+ * "Transition" is derived, not tracked: the room is settled now, and the
+ * per-room-per-day dedupe key is what keeps it from being announced again
+ * every time somebody adds and clears another debt the same afternoon.
+ */
+export function notifyIfSettled(input: { room: RoomRoster; state: RoomState; actorMemberId: string | null }): void {
+    const { room, state, actorMemberId } = input
+    if (!isAllSettled(state)) return
+    fireAndForget(
+        sendRoomEvent({
+            room,
+            template: 'all_settled',
+            actorMemberId,
+            buildPayload: (sendId) => allSettledPayload({ room: roomRefOf(room), roomId: room.id, sendId }),
+        })
+    )
+}
+
+const roomRefOf = (room: RoomRoster) => ({
+    slug: room.slug,
+    name: room.name,
+    emoji: room.emoji,
+    currency: room.currency,
+})
 
 function fireAndForget(send: Promise<SendOutcome>): void {
     void send.catch((err) => console.error('[split] push dispatch failed', err))

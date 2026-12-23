@@ -3,7 +3,7 @@ import { prisma } from '@/server/db'
 import { publish } from '@/server/events'
 import { badRequest, conflict, memberTokenOf, readJson, respond } from '@/server/http'
 import { parseMinor } from '@/server/money'
-import { notifyRoomWrite } from '@/server/push'
+import { notifyEntry, notifyIfSettled, type PushEntry } from '@/server/push'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite, type PushRoomWriteEvent } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import {
@@ -12,6 +12,7 @@ import {
     memberIdForToken,
     roomBalances,
     toRoomState,
+    type RoomRoster,
     type RoomWithRelations,
 } from '@/server/roomState'
 import { settlementSchema } from '@/server/validation'
@@ -24,8 +25,8 @@ type SettlementWriteResult = {
     settlementId: string
     actorMemberId: string | null
 } & (
-    | { created: true; event: PushRoomWriteEvent; room: RoomWithRelations | null }
-    | { created: false; event?: never; room?: never }
+    | { created: true; roster: RoomRoster; entry: PushEntry; room: RoomWithRelations | null }
+    | { created: false; room?: never }
 )
 
 export const POST = (request: Request, ctx: Ctx) =>
@@ -113,9 +114,10 @@ export const POST = (request: Request, ctx: Ctx) =>
                 return {
                     created: true,
                     room: response,
+                    roster: lockedRoom,
+                    entry: { kind: 'settlement_recorded', settlement },
                     settlementId: settlement.id,
                     actorMemberId,
-                    event,
                 }
             })
         } catch (error) {
@@ -143,19 +145,16 @@ export const POST = (request: Request, ctx: Ctx) =>
             }
         }
 
-        if (result.created) publish(room.id)
+        // Both only after the write committed, and before the read that can fail.
+        if (result.created) {
+            publish(room.id)
+            notifyEntry({ room: result.roster, actorMemberId: result.actorMemberId, entry: result.entry })
+        }
         // Read once, after the commit: for a keyed write, which is every write
         // our own client makes, the ledger is never loaded under the room lock.
         const fresh = result.room ?? (await loadRoom(slug))
         const state = toRoomState(fresh)
         if (!result.created) return state
-        // Fire-and-forget, and only once the response value is ready — the
-        // settlement is recorded whether or not anybody's phone hears about it.
-        notifyRoomWrite({
-            room: fresh,
-            state,
-            actorMemberId: result.actorMemberId,
-            event: result.event,
-        })
+        notifyIfSettled({ room: fresh, state, actorMemberId: result.actorMemberId })
         return state
     }, 201)

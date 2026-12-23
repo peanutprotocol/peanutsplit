@@ -5,7 +5,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma, truncateAll } from '@/server/test/db'
+import { resetPushConfig } from '@/server/push'
 import { resetRateLimits } from '@/server/rateLimit'
+
+/** Every payload handed to the push service, with nothing leaving the process. */
+const { sendNotification } = vi.hoisted(() => ({ sendNotification: vi.fn() }))
+vi.mock('web-push', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('web-push')>()
+    return { ...actual, default: { setVapidDetails: vi.fn(), sendNotification } }
+})
 
 /** Runs once, immediately before the next full room read. */
 const hook = vi.hoisted(() => ({ beforeLoad: null as null | (() => Promise<void>) }))
@@ -91,7 +99,8 @@ async function whileExpenseDoubles<T>(expenseId: string, read: () => Promise<T>)
             for (let waiting = 0n; waiting === 0n;) {
                 const [row] = await tx.$queryRaw<{ count: bigint }[]>`
                     SELECT count(*) AS count FROM pg_locks
-                    WHERE NOT granted AND relation = '"split"."ExpenseShare"'::regclass`
+                    WHERE NOT granted AND relation = '"split"."ExpenseShare"'::regclass
+                      AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`
                 waiting = row.count
             }
             await tx.expense.update({
@@ -109,8 +118,18 @@ beforeEach(async () => {
     process.env.SPLIT_FX_MODE = 'static'
     hook.beforeLoad = null
     await truncateAll()
+    vi.stubEnv('SPLIT_VAPID_PUBLIC_KEY', 'test-public')
+    vi.stubEnv('SPLIT_VAPID_PRIVATE_KEY', 'test-private')
+    vi.stubEnv('SPLIT_VAPID_SUBJECT', 'mailto:test@peanut.me')
+    resetPushConfig()
+    sendNotification.mockReset()
+    sendNotification.mockResolvedValue({ statusCode: 201 })
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    resetPushConfig()
+})
 
 describe('a full room read is one snapshot', () => {
     it.each([
@@ -130,6 +149,22 @@ describe('a full room read is one snapshot', () => {
 
 describe('a create whose response read fails can be retried without a second entry', () => {
     const KEY = '22222222-2222-4222-8222-222222222222'
+    const subscribe = async (slug: string, memberId: string) => {
+        const room = await prisma.room.findUniqueOrThrow({ where: { slug }, select: { id: true } })
+        const endpoint = 'https://fcm.googleapis.com/fcm/send/peer'
+        await prisma.pushSubscription.create({
+            data: { roomId: room.id, memberId, endpoint, p256dh: 'p256dh', auth: 'auth' },
+        })
+    }
+    /** The entry was announced once: not lost with the failed read, not repeated by the retry. */
+    const expectOnePush = async (template: string, eventId: string) => {
+        await vi.waitFor(async () => {
+            const sends = await prisma.notificationSend.findMany({ where: { template } })
+            expect(sends.map(({ status, dedupeKey }) => [status, dedupeKey.endsWith(eventId)])).toEqual([
+                ['sent', true],
+            ])
+        })
+    }
     const failOnce = () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined)
         hook.beforeLoad = () => Promise.reject(new Error('read failed'))
@@ -142,12 +177,14 @@ describe('a create whose response read fails can be retried without a second ent
         const { slug, ana, bea, dinner } = await roomOfTwo()
         await send(postExpense, 'POST', { slug }, { ...dinner, amountMinor: '2000' })
         const pay = () => send(postSettlement, 'POST', { slug }, { fromId: bea, toId: ana, amountMinor: '300', ...key })
+        await subscribe(slug, ana)
         failOnce()
         expect((await pay()).status).toBe(500)
         const retried = await pay()
         expect(retried.status).toBe(201)
         expect(retried.body.balances[bea]).toBe('-700')
         expect(await prisma.settlement.count()).toBe(1)
+        await expectOnePush('settlement_recorded', retried.body.settlements[0].id)
     })
 
     it.each([
@@ -156,12 +193,14 @@ describe('a create whose response read fails can be retried without a second ent
     ])('expense %s', async (_name, key) => {
         const { slug, bea, dinner } = await roomOfTwo()
         const add = () => send(postExpense, 'POST', { slug }, { ...dinner, ...key })
+        await subscribe(slug, bea)
         failOnce()
         expect((await add()).status).toBe(500)
         const retried = await add()
         expect(retried.status).toBe(201)
         expect(retried.body.balances[bea]).toBe('-500')
         expect(await prisma.expense.count()).toBe(1)
+        await expectOnePush('expense_added', retried.body.expenses[0].id)
     })
 })
 
