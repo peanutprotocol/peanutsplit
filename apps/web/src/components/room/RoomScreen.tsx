@@ -49,6 +49,7 @@ import { JoinGate } from './JoinGate'
 import { LatecomerBanner } from './LatecomerBanner'
 import { RoomErrorState, RoomHeaderSkeleton, RoomNotFound, RoomSkeleton } from './RoomStates'
 import { RoomHeader } from './RoomHeader'
+import { RoomTravelLink } from './RoomTravelLink'
 import { SettleDrawer } from './SettleDrawer'
 import { ShareDrawer } from './ShareDrawer'
 
@@ -644,6 +645,7 @@ export function RoomScreen({ slug }: { slug: string }) {
                                 onAdd={() => setParams({ add: true })}
                                 savedActionsDisabled={staleState}
                             />
+                            {!needsJoin && <RoomTravelLink state={state} />}
                         </motion.div>
                     ) : null}
                 </AnimatePresence>

@@ -26,6 +26,18 @@ const nextConfig = {
     skipTrailingSlashRedirect: true,
 
     /**
+     * `/_next/image` fetches a local `url` by replaying it through this app's own router. With no
+     * `localPatterns` every local path qualifies, so `/_next/image?url=/api/rooms/<slug>/events`
+     * ran the event-stream handler server-side. That internal request never aborts, so the stream
+     * and its subscriber slot outlived the caller and could fill the per-room and process-wide caps.
+     * Only build-emitted static media is an image; no route handler or page is. No `search`
+     * entry, so a query string never matches. Pinned by `src/next-config.test.ts`.
+     */
+    images: {
+        localPatterns: [{ pathname: `${SPLIT_ASSET_PREFIX}/_next/static/media/**`, search: '' }],
+    },
+
+    /**
      * Two retirements, neither of them locale detection: nothing here reads `Accept-Language` or a
      * cookie, and no reader is ever moved off the language they asked for.
      *
