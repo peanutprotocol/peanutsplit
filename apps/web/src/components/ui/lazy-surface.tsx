@@ -1,6 +1,9 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { useTranslations } from 'next-intl'
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { toast } from 'sonner'
+import { TOAST_MS } from '@/lib/toasts'
 
 /**
  * A drawer or sheet whose code loads after the page, not with it.
@@ -15,11 +18,15 @@ import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'r
  *   - The component always mounts closed and opens on the next render. A drawer that was asked
  *     open before its code arrived (a deep link, a very fast tap) still plays its opening
  *     animation instead of appearing fully open.
+ *   - If the download fails while the surface is asked open, it says so and closes the request.
+ *     An open request nobody can see would swallow every later tap on the same control.
  *
  * The service worker precaches every chunk of the build, so this also works offline once the
  * worker is installed.
  */
-export function lazySurface<Props extends { open: boolean }>(load: () => Promise<ComponentType<Props>>) {
+export function lazySurface<Props extends { open: boolean; onClose: (completed: boolean) => void }>(
+    load: () => Promise<ComponentType<Props>>
+) {
     let loaded: ComponentType<Props> | undefined
     let pending: Promise<void> | undefined
     const listeners = new Set<() => void>()
@@ -54,8 +61,24 @@ export function lazySurface<Props extends { open: boolean }>(load: () => Promise
         const Component = useSyncExternalStore(subscribe, current, onServer)
         const [mountedClosed, setMountedClosed] = useState(false)
 
+        const t = useTranslations('errors')
+        const onLoadFailed = useRef(() => {})
         useEffect(() => {
-            if (!Component && props.open) preload().catch(() => {})
+            onLoadFailed.current = () => {
+                toast(t('NETWORK_ERROR'), { id: 'surface-load-failed', duration: TOAST_MS.actionable })
+                props.onClose(false)
+            }
+        })
+
+        useEffect(() => {
+            if (Component || !props.open) return
+            let wanted = true
+            preload().catch(() => {
+                if (wanted) onLoadFailed.current()
+            })
+            return () => {
+                wanted = false
+            }
         }, [Component, props.open])
 
         useEffect(() => {

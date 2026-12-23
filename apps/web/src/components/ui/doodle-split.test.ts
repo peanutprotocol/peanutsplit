@@ -74,4 +74,14 @@ describe('who may load the subject table', () => {
             'server/og/emblem.ts',
         ])
     })
+
+    it('leaves every drawing readable to the category preview page, which parses these files as text', () => {
+        const page = readFileSync(path.resolve(SRC, '../docs/expense-category-picker.html'), 'utf8')
+        const files = page.match(/const files = \[([^\]]+)\]/)![1].match(/[\w.-]+\.ts/g)!
+        const source = files.map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n')
+        const paths = Object.fromEntries(
+            [...source.matchAll(/\n\s{4}([a-z0-9_]+):\s*'([^']*)'/g)].map((match) => [match[1], match[2]])
+        )
+        expect(paths).toEqual(DOODLE)
+    })
 })

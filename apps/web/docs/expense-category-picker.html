@@ -1238,9 +1238,15 @@
 
             async function loadNativeDoodles() {
                 try {
-                    const response = await fetch('../src/components/ui/doodles.ts')
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-                    const source = await response.text()
+                    const files = ['doodle-paths-core.ts', 'doodle-paths-subjects.ts']
+                    const sources = await Promise.all(
+                        files.map(async (file) => {
+                            const response = await fetch(`../src/components/ui/${file}`)
+                            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+                            return response.text()
+                        })
+                    )
+                    const source = sources.join('\n')
                     const names = new Set(subjects.map((subject) => subject.doodle).concat(['peanut', 'question']))
                     for (const match of source.matchAll(/\n\s{4}([a-z0-9_]+):\s*'([^']*)'/g)) {
                         if (names.has(match[1])) doodlePaths[match[1]] = match[2]
