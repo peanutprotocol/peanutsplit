@@ -125,6 +125,7 @@ const waitForAdvisoryWaiters = async (minimum: number): Promise<void> => {
             SELECT count(*)::bigint AS count
             FROM pg_locks
             WHERE locktype = 'advisory' AND granted = false
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
         `
         if (Number(row.count) >= minimum) return
         await new Promise<void>((resolve) => setImmediate(resolve))
