@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button'
 import { Doodle } from '@/components/ui/Doodle'
 import { PullToRefresh } from '@/components/ui/PullToRefresh'
 import { RoomUpdatesPrompt } from '@/components/pwa/RoomUpdatesPrompt'
-import { preloadOnIntent, usePreloadWhenIdle } from '@/components/ui/lazy-surface'
 import { isApiError, MEMBER_TOKEN_INVALID_EVENT } from '@/lib/api'
 import { installMeasureProps, track, type ShareSurface } from '@/lib/analytics'
 import type { MemberIdentity } from '@/lib/identity'
@@ -42,14 +41,17 @@ import { useRoomIdentity } from '@/lib/use-identity'
 import { useMotionAllowed } from '@/lib/use-motion'
 import { AchievementMoment } from './AchievementMoment'
 import { AllSettled } from './AllSettled'
+import { BalanceDrawer } from './BalanceDrawer'
 import { BalanceStrip } from './BalanceStrip'
+import { ExpenseDrawer } from './ExpenseDrawer'
 import { ExpenseList } from './ExpenseList'
 import { JoinGate } from './JoinGate'
 import { LatecomerBanner } from './LatecomerBanner'
 import { RoomErrorState, RoomHeaderSkeleton, RoomNotFound, RoomSkeleton } from './RoomStates'
 import { RoomHeader } from './RoomHeader'
 import { RoomTravelLink } from './RoomTravelLink'
-import { BalanceDrawer, ExpenseDrawer, preloadRoomSurfaces, SettleDrawer, ShareDrawer } from './room-surfaces'
+import { SettleDrawer } from './SettleDrawer'
+import { ShareDrawer } from './ShareDrawer'
 
 /**
  * THE room. One client component owning the whole screen: the join gate, the
@@ -62,8 +64,6 @@ export function RoomScreen({ slug }: { slug: string }) {
     const t = useTranslations('room.actions')
     const tStates = useTranslations('room.states')
     const { data: state, error, isPending, isFetching, isRefetchError, refetch } = useRoomState(slug)
-    // The drawers' code arrives after the room has drawn, before anyone is likely to tap.
-    usePreloadWhenIdle(state !== undefined, ...preloadRoomSurfaces)
     const { data: currencies } = useCurrencies()
     const { identity, loaded, claim, forget } = useRoomIdentity(slug)
     const [displacedIdentity, setDisplacedIdentity] = useState<MemberIdentity | null>(null)
@@ -86,7 +86,7 @@ export function RoomScreen({ slug }: { slug: string }) {
         (surface: ShareSurface) => {
             setShareSurface(surface)
             setPostAhaLocationReady(false)
-            void setParams({ add: null, expense: null, settle: null, balance: null, share: true, shareMoment: null })
+            void setParams({ share: true, shareMoment: null })
         },
         [setParams]
     )
@@ -448,11 +448,6 @@ export function RoomScreen({ slug }: { slug: string }) {
     if (error && !state) return <RoomErrorState onRetry={() => void refetch()} />
 
     const closeDrawers = () => setParams({ add: null, expense: null, settle: null })
-    // One request at a time. A drawer's code can still be downloading, and until it arrives nothing
-    // covers the page: a second tap must replace the first request, not join it. Add on top of a
-    // selected expense would otherwise open as an edit of that expense.
-    const openDrawer = (request: { add: true } | { expense: string } | { settle: true } | { balance: string }) =>
-        setParams({ add: null, expense: null, settle: null, balance: null, ...request })
 
     const onJoined = (next: MemberIdentity) => {
         setDisplacedIdentity(null)
@@ -554,7 +549,7 @@ export function RoomScreen({ slug }: { slug: string }) {
                                 state={state}
                                 currencies={currencies}
                                 meId={meId}
-                                onSelect={(memberId) => openDrawer({ balance: memberId })}
+                                onSelect={(memberId) => setParams({ balance: memberId })}
                             />
                             {/* Above the history, below the balances: it is a
                                 statement about the numbers on the strip, and the
@@ -569,7 +564,7 @@ export function RoomScreen({ slug }: { slug: string }) {
                                     onResolved={resolveLatecomer}
                                     onFirstSharedBalanceEarned={noteLatecomerFirstSharedBalance}
                                     onOpenChange={setLatecomerReviewOpen}
-                                    onEditExpense={(expenseId) => openDrawer({ expense: expenseId })}
+                                    onEditExpense={(expenseId) => setParams({ expense: expenseId })}
                                 />
                             )}
                             {/* One banner at a time, and the achievement card is the one that
@@ -645,9 +640,9 @@ export function RoomScreen({ slug }: { slug: string }) {
                                 meId={meId}
                                 slug={slug}
                                 token={identity?.token}
-                                onSelect={(expenseId) => openDrawer({ expense: expenseId })}
+                                onSelect={(expenseId) => setParams({ expense: expenseId })}
                                 onShare={() => openRoomShare('room_ready')}
-                                onAdd={() => openDrawer({ add: true })}
+                                onAdd={() => setParams({ add: true })}
                                 savedActionsDisabled={staleState}
                             />
                             {!needsJoin && <RoomTravelLink state={state} />}
@@ -665,8 +660,7 @@ export function RoomScreen({ slug }: { slug: string }) {
                                 icon="hand-coins"
                                 width="auto"
                                 className="min-w-0 flex-1 justify-center px-2 text-sm leading-tight sm:px-4 sm:text-base"
-                                onClick={() => openDrawer({ settle: true })}
-                                {...preloadOnIntent(SettleDrawer.preload)}
+                                onClick={() => setParams({ settle: true })}
                                 disabled={staleState}
                                 data-testid="open-settle"
                             >
@@ -678,8 +672,7 @@ export function RoomScreen({ slug }: { slug: string }) {
                             shadowSize="4"
                             icon="plus"
                             className="min-w-0 flex-1 justify-center px-2 text-sm leading-tight sm:px-4 sm:text-base"
-                            onClick={() => openDrawer({ add: true })}
-                            {...preloadOnIntent(ExpenseDrawer.preload)}
+                            onClick={() => setParams({ add: true })}
                             data-testid="open-add-expense"
                         >
                             {t('addExpense')}
