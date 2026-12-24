@@ -21,6 +21,7 @@ import {
 import {
     equalShares,
     exactShares,
+    exactSharesOfTotal,
     sumShares,
     weightedShares as apportionWeightedShares,
     type ShareDraft,
@@ -181,7 +182,30 @@ const requireMember = (
 export type ExistingExpense = Pick<Expense, 'date' | 'currency' | 'fxRate' | 'amountMinor' | 'baseAmountMinor'> & {
     /** Present on route-backed edits. Optional keeps the pure FX helpers small. */
     paidById?: string
-    shares?: readonly { memberId: string }[]
+    shares?: readonly ({ memberId: string } & Partial<Pick<ShareDraft, 'amountMinor' | 'enteredAmountMinor'>>)[]
+}
+
+/**
+ * The stored EXACT shares, when an edit re-sends the same member amounts and the stored total is
+ * carried forward. Older rows were apportioned with more rate digits than the column keeps, so
+ * apportioning them again can move a minor unit between members. The expense form leaves out a
+ * member who entered nothing, so a stored line that holds no money may be missing. Returns null when
+ * anything else about the split changed, or when the kept shares do not add up to the total.
+ */
+function unchangedExactShares(
+    existing: ExistingExpense,
+    entered: readonly { memberId: string; amountMinor: bigint }[]
+): ShareDraft[] | null {
+    const stored = new Map((existing.shares ?? []).map((share) => [share.memberId, share]))
+    const carried: ShareDraft[] = []
+    for (const { memberId, amountMinor } of entered) {
+        const share = stored.get(memberId)
+        if (share?.amountMinor === undefined || share.enteredAmountMinor !== amountMinor) return null
+        carried.push({ memberId, amountMinor: share.amountMinor, enteredAmountMinor: amountMinor, splitWeight: null })
+        stored.delete(memberId)
+    }
+    for (const left of stored.values()) if (left.amountMinor !== 0n || left.enteredAmountMinor !== 0n) return null
+    return sumShares(carried) === existing.baseAmountMinor ? carried : null
 }
 
 /**
@@ -302,11 +326,11 @@ export async function buildExpense(
         ? lockedManualRate !== null && manualRate !== null && manualRate.scaled === lockedManualRate.scaled
         : lockedRate !== null && rate === lockedRate
     const moneyUnchanged = existing !== undefined && samePair && existing.amountMinor === total && rateUnchanged
-    const baseAmountMinor = moneyUnchanged
-        ? existing.baseAmountMinor
-        : customPair
-          ? convertMinorAtManualFxRate(total, body.currency, room.currency, manualRate!)
-          : convertMinorAtRate(total, body.currency, room.currency, rate!)
+    const convertToday = () =>
+        customPair
+            ? convertMinorAtManualFxRate(total, body.currency, room.currency, manualRate!)
+            : convertMinorAtRate(total, body.currency, room.currency, rate!)
+    const baseAmountMinor = moneyUnchanged ? existing.baseAmountMinor : convertToday()
     if (customPair && baseAmountMinor === 0n) {
         throw badRequest(
             'manual exchange rate is too small for this amount; it converts to zero in the room currency',
@@ -326,7 +350,11 @@ export async function buildExpense(
         const parsed = entered.map((s) => ({ memberId: s.memberId, amountMinor: parseMinor(s.amountMinor) }))
         const sum = parsed.reduce((a, s) => a + s.amountMinor, 0n)
         if (sum !== total) throw badRequest('exact shares must add up to the expense total', 'SHARES_DO_NOT_ADD_UP')
-        shares = exactShares(parsed, body.currency, room.currency, baseAmountMinor, customPair ? manualRate! : rate!)
+        shares =
+            (moneyUnchanged && unchangedExactShares(existing, parsed)) ||
+            (!moneyUnchanged || baseAmountMinor === convertToday()
+                ? exactShares(parsed, body.currency, room.currency, baseAmountMinor, customPair ? manualRate! : rate!)
+                : exactSharesOfTotal(parsed, baseAmountMinor))
     } else if (body.splitMode === 'PERCENTAGE' || body.splitMode === 'SHARES') {
         const entered = body.weightedShares ?? []
         if (entered.length === 0)

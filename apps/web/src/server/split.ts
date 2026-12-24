@@ -2,7 +2,7 @@
  * Share maths. Every mode guarantees the same invariant: the shares sum to the
  * room-currency total exactly, so balances always net to zero.
  */
-import { decimalsOf, MANUAL_FX_RATE_SCALE, RATE_SCALE, scaleRate, type ManualFxRate } from '@/server/money'
+import { decimalsOf, MANUAL_FX_RATE_SCALE, RATE_SCALE, scaleStoredRate, type ManualFxRate } from '@/server/money'
 
 export interface ShareDraft {
     memberId: string
@@ -132,7 +132,7 @@ export function exactShares(
     // the exact rational value that total rounded from.
     const rateScale = typeof rate === 'number' ? RATE_SCALE : MANUAL_FX_RATE_SCALE
     const scaledRate =
-        expenseCurrency === baseCurrency ? rateScale : typeof rate === 'number' ? scaleRate(rate) : rate.scaled
+        expenseCurrency === baseCurrency ? rateScale : typeof rate === 'number' ? scaleStoredRate(rate) : rate.scaled
     const numeratorScale = scaledRate * 10n ** BigInt(decimalsOf(baseCurrency))
     const denominator = rateScale * 10n ** BigInt(decimalsOf(expenseCurrency))
 
@@ -144,6 +144,25 @@ export function exactShares(
             enteredAmountMinor: share.amountMinor,
             splitWeight: null,
             numerator: share.amountMinor * numeratorScale,
+        }))
+    )
+}
+
+/**
+ * EXACT shares of a stored total that today's rate arithmetic does not reproduce. Older rows were
+ * converted under another rounding rule, and on a large one the shares converted today can already
+ * exceed the total the row keeps. So the total is divided in proportion to the entered amounts,
+ * which always reconciles, instead of each amount being converted.
+ */
+export function exactSharesOfTotal(entered: readonly EnteredShare[], baseTotal: bigint): ShareDraft[] {
+    return apportionMinor(
+        baseTotal,
+        entered.reduce((sum, share) => sum + share.amountMinor, 0n),
+        entered.map((share) => ({
+            memberId: share.memberId,
+            enteredAmountMinor: share.amountMinor,
+            splitWeight: null,
+            numerator: baseTotal * share.amountMinor,
         }))
     )
 }
