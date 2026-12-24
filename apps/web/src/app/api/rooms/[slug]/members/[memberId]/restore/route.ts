@@ -4,7 +4,7 @@ import { publish } from '@/server/events'
 import { conflict, memberTokenOf, notFound, respond } from '@/server/http'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { memberToken } from '@/server/slug'
 import { isActiveMember } from '@/lib/members'
 
@@ -16,14 +16,14 @@ export const POST = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, memberId } = await ctx.params
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
 
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const member = room.members.find((candidate) => candidate.id === memberId)
             if (!member) throw notFound('member not found')
-            if (isActiveMember(member)) return { changed: false, state: toRoomState(room) }
+            if (isActiveMember(member)) return false
             const nameCollision = await tx.member.findFirst({
                 where: {
                     roomId: room.id,
@@ -57,8 +57,9 @@ export const POST = (request: Request, ctx: Ctx) =>
                     detail: { reusedMemberId: true, tokenRotated: true },
                 },
             })
-            return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+            return true
         })
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        // After the commit: the full ledger is never loaded under the room lock.
+        return toRoomState(await loadRoom(slug))
     })

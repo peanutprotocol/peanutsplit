@@ -1,9 +1,7 @@
-import { prisma } from '@/server/db'
 import { notFound, respond } from '@/server/http'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { loadRoom, toRoomState } from '@/server/roomState'
 import type { RoomStateWithMember } from '@/lib/api-types'
-import { lockRoomWrite } from '@/server/history'
 import { activeMember } from '@/lib/members'
 
 export const dynamic = 'force-dynamic'
@@ -23,13 +21,10 @@ export const POST = (request: Request, ctx: Ctx) =>
     respond(async (): Promise<RoomStateWithMember> => {
         enforceRateLimit(request, WRITE_LIMIT, 'member-claim')
         const { slug, memberId } = await ctx.params
-        return prisma.$transaction(async (tx) => {
-            const room = await loadRoom(slug, tx)
-            await lockRoomWrite(tx, room.id)
-            const lockedRoom = await loadRoom(slug, tx)
-            const member = activeMember(lockedRoom.members, memberId)
-            if (!member) throw notFound('member not found')
-
-            return { ...toRoomState(lockedRoom), memberId: member.id, memberToken: member.token }
-        })
+        // A claim changes nothing, so it needs no lock: the token and the roster
+        // it is returned with come from the same snapshot.
+        const room = await loadRoom(slug)
+        const member = activeMember(room.members, memberId)
+        if (!member) throw notFound('member not found')
+        return { ...toRoomState(room), memberId: member.id, memberToken: member.token }
     })

@@ -11,9 +11,16 @@ import {
     lockRoomWrite,
     type PushRoomWriteEvent,
 } from '@/server/history'
-import { notifyRoomWrite } from '@/server/push'
+import { notifyEntry, notifyIfSettled, type PushEntry } from '@/server/push'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, memberIdForToken, toRoomState } from '@/server/roomState'
+import {
+    loadRoom,
+    loadRoomRoster,
+    memberIdForToken,
+    toRoomState,
+    type RoomRoster,
+    type RoomWithRelations,
+} from '@/server/roomState'
 import { addMemberInLockedTransaction } from '@/server/rooms'
 import { expenseSchema } from '@/server/validation'
 
@@ -24,17 +31,18 @@ type Ctx = { params: Promise<{ slug: string }> }
 type ExpenseWriteResult = {
     expenseId: string
     actorMemberId: string | null
-    fresh: Awaited<ReturnType<typeof loadRoom>>
-    state: ReturnType<typeof toRoomState>
     createdFirstSharedBalance: boolean
-} & ({ created: true; event: PushRoomWriteEvent } | { created: false; event?: never })
+} & (
+    | { created: true; roster: RoomRoster; entry: PushEntry; room: RoomWithRelations | null }
+    | { created: false; room?: never }
+)
 
 export const POST = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug } = await ctx.params
         const body = expenseSchema.parse(await readJson(request))
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const token = memberTokenOf(request)
         // Read catalog FX before entering the transaction only when this pair
         // needs it. Manual custom rates, identity pairs, and validation failures
@@ -51,7 +59,9 @@ export const POST = (request: Request, ctx: Ctx) =>
                 // an ordinary write can add a reference after the check and
                 // have PostgreSQL cascade it away with the member.
                 await lockRoomWrite(tx, room.id)
-                let lockedRoom = await loadRoom(slug, tx)
+                // The roster is every invariant this write checks (payer and
+                // participants are current members), so the ledger is not read.
+                let lockedRoom = await loadRoomRoster(slug, tx)
 
                 // A lost-response retry must return before creating another
                 // provisional payer or validating a token that may legitimately
@@ -68,8 +78,6 @@ export const POST = (request: Request, ctx: Ctx) =>
                             created: false,
                             expenseId: existing.id,
                             actorMemberId: null,
-                            fresh: lockedRoom,
-                            state: toRoomState(lockedRoom),
                             createdFirstSharedBalance: lockedRoom.firstSharedBalanceExpenseId === existing.id,
                         }
                     }
@@ -90,7 +98,7 @@ export const POST = (request: Request, ctx: Ctx) =>
                     paidById = added.memberId
                     // The default equal split is “everyone at commit time”, so
                     // reload before building it and include the new payer.
-                    lockedRoom = await loadRoom(slug, tx)
+                    lockedRoom = await loadRoomRoster(slug, tx)
                 }
                 if (!paidById) throw new Error('validated expense did not have a payer')
 
@@ -143,14 +151,17 @@ export const POST = (request: Request, ctx: Ctx) =>
                         : {}),
                 }
                 await appendRoomAuditEvent({ tx, request, roomId: lockedRoom.id, actor, event })
-                const fresh = await loadRoom(slug, tx)
+                // Without a client key a retry cannot be recognised, so the
+                // response is read before the commit: if that read fails, the
+                // write rolls back with it and the retry records it once.
+                const response = body.clientKey ? null : await loadRoom(slug, tx)
                 return {
                     created: true,
+                    room: response,
+                    roster: lockedRoom,
+                    entry: { kind: 'expense_added', expense },
                     expenseId: expense.id,
                     actorMemberId,
-                    fresh,
-                    state: toRoomState(fresh),
-                    event,
                     createdFirstSharedBalance,
                 }
             })
@@ -164,14 +175,12 @@ export const POST = (request: Request, ctx: Ctx) =>
                     select: { roomId: true },
                 })
                 if (existing?.roomId === room.id) {
-                    const fresh = await loadRoom(slug)
+                    const winner = await loadRoomRoster(slug)
                     result = {
                         created: false,
                         expenseId: body.clientKey,
-                        actorMemberId: memberIdForToken(fresh, token),
-                        fresh,
-                        state: toRoomState(fresh),
-                        createdFirstSharedBalance: fresh.firstSharedBalanceExpenseId === body.clientKey,
+                        actorMemberId: memberIdForToken(winner, token),
+                        createdFirstSharedBalance: winner.firstSharedBalanceExpenseId === body.clientKey,
                     }
                 } else if (existing) throw conflict('request key is already in use', 'IDEMPOTENCY_KEY_REUSED')
                 else throw error
@@ -180,18 +189,17 @@ export const POST = (request: Request, ctx: Ctx) =>
             }
         }
 
-        if (!result.created) return { ...result.state, createdFirstSharedBalance: result.createdFirstSharedBalance }
         // Everyone with the room open refetches now instead of up to 8s from now.
-        // Same placement rule as the push below: after the write committed.
-        publish(room.id)
-        // After the response value exists, never before it: a push service that
-        // times out must not turn a saved expense into a 500 for the person who
-        // saved it. `notifyRoomWrite` is void and swallows its own failures.
-        notifyRoomWrite({
-            room: result.fresh,
-            state: result.state,
-            actorMemberId: result.actorMemberId,
-            event: result.event,
-        })
-        return { ...result.state, createdFirstSharedBalance: result.createdFirstSharedBalance }
+        // Both only after the write committed, and before the read that can fail.
+        if (result.created) {
+            publish(room.id)
+            notifyEntry({ room: result.roster, actorMemberId: result.actorMemberId, entry: result.entry })
+        }
+        // Read once, after the commit: for a keyed write, which is every write
+        // our own client makes, the ledger is never loaded under the room lock.
+        const fresh = result.room ?? (await loadRoom(slug))
+        const state = toRoomState(fresh)
+        if (!result.created) return { ...state, createdFirstSharedBalance: result.createdFirstSharedBalance }
+        notifyIfSettled({ room: fresh, state, actorMemberId: result.actorMemberId })
+        return { ...state, createdFirstSharedBalance: result.createdFirstSharedBalance }
     }, 201)

@@ -10,7 +10,7 @@
 import { prisma } from '@/server/db'
 import { ApiError, readJson, respond } from '@/server/http'
 import { isAllowedPushEndpoint } from '@/server/pushHosts'
-import { assertProvenMember, loadRoom } from '@/server/roomState'
+import { assertProvenMember, loadRoomRoster } from '@/server/roomState'
 import { enforceRateLimit, meterRoomLookup, WRITE_LIMIT } from '@/server/rateLimit'
 import { pushSubscribeSchema, pushUnsubscribeSchema } from '@/server/validation'
 import { actorForMember, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
@@ -31,7 +31,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         // A guessed slug 404s here and a real slug with a bad token 403s, so the
         // miss goes on the shared budget — same as the DELETE below and the
         // status route beside it. All three paths meter it the same way.
-        const room = await meterRoomLookup(request, () => loadRoom(slug))
+        const room = await meterRoomLookup(request, () => loadRoomRoster(slug))
         assertProvenMember(room, body.memberId, body.memberToken)
 
         if (!isAllowedPushEndpoint(body.endpoint)) {
@@ -43,7 +43,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             // several new devices can all observe 29 rows and push the room past
             // its hard ceiling.
             await lockRoomWrite(tx, room.id)
-            const lockedRoom = await loadRoom(slug, tx)
+            const lockedRoom = await loadRoomRoster(slug, tx)
             assertProvenMember(lockedRoom, body.memberId, body.memberToken)
 
             const existing = await tx.pushSubscription.findUnique({
@@ -110,7 +110,7 @@ export const DELETE = (request: Request, ctx: Ctx) =>
         const body = pushUnsubscribeSchema.parse(await readJson(request))
         // Same 404-versus-403 oracle as the status route: metered on the shared
         // miss budget rather than this route's own write bucket.
-        const room = await meterRoomLookup(request, () => loadRoom(slug))
+        const room = await meterRoomLookup(request, () => loadRoomRoster(slug))
         assertProvenMember(room, body.memberId, body.memberToken)
 
         // One endpoint can hold a channel in several rooms, so the caller has to
@@ -120,7 +120,7 @@ export const DELETE = (request: Request, ctx: Ctx) =>
         // count (still used) or after (and re-creates its own channel).
         const endpointStillUsed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, room.id)
-            const lockedRoom = await loadRoom(slug, tx)
+            const lockedRoom = await loadRoomRoster(slug, tx)
             assertProvenMember(lockedRoom, body.memberId, body.memberToken)
             const existing = await tx.pushSubscription.findUnique({
                 where: { endpoint_roomId: { endpoint: body.endpoint, roomId: room.id } },

@@ -2,7 +2,7 @@ import { publish } from '@/server/events'
 import { memberTokenOf, readJson, respond } from '@/server/http'
 import { CREATE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { addMember } from '@/server/rooms'
-import { loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { createMemberSchema } from '@/server/validation'
 import type { RoomStateWithAddedMember, RoomStateWithMember } from '@/lib/api-types'
 
@@ -15,7 +15,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, CREATE_LIMIT, 'create')
         const { slug } = await ctx.params
         const body = createMemberSchema.parse(await readJson(request))
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const { memberId, memberToken } = await addMember(
             room,
             body.name,

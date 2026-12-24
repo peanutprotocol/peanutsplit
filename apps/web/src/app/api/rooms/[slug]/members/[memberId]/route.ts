@@ -17,7 +17,7 @@ import { randomPersonaKey } from '@/lib/avatars'
 import { effectiveAvatarPaletteKey, separatedAvatarPaletteKeys } from '@/lib/avatar-palettes'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
 import { activeMembers, isFormerMember } from '@/lib/members'
-import { balancesOf, loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, roomBalances, toRoomState } from '@/server/roomState'
 import { memberAvatarSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         const { slug, memberId } = await ctx.params
         const body = memberAvatarSchema.parse(await readJson(request))
 
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const member = room.members.find((candidate) => candidate.id === memberId)
         if (!member) throw notFound('member not found')
         if (isFormerMember(member)) throw notFound('member not found')
@@ -47,9 +47,10 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         // An older client sends only `avatar`; preserve the colour it cannot see
         // or edit. Its legacy null reroll is different: that explicitly asks for
         // a fresh identity, so both halves of the pair are renewed together.
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, room.id)
-            const locked = await loadRoom(slug, tx)
+            // Palettes are a roster invariant; the ledger is not needed here.
+            const locked = await loadRoomRoster(slug, tx)
             const target = locked.members.find((candidate) => candidate.id === memberId)
             if (!target || isFormerMember(target)) throw notFound('member not found')
             // Palette choice is a room invariant, so derive it only after taking
@@ -97,13 +98,13 @@ export const PATCH = (request: Request, ctx: Ctx) =>
                     },
                 })
             }
-            return { changed, state: toRoomState(await loadRoom(slug, tx)) }
+            return changed
         })
         // After the commit, like every other write — a persona that only travelled
         // on the poll would arrive up to 45s late on a phone holding an open
         // stream, slower than it managed before the stream existed.
-        if (result.changed) publish(room.id)
-        return result.state
+        if (changed) publish(room.id)
+        return toRoomState(await loadRoom(slug))
     })
 
 /**
@@ -115,21 +116,23 @@ export const DELETE = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, memberId } = await ctx.params
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
 
-        const result = await prisma.$transaction(async (tx) => {
+        const changed = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             const member = room.members.find((candidate) => candidate.id === memberId)
             if (!member) throw notFound('member not found')
             // Lost-response retry: lifecycle state already reached, so return
             // the authoritative room without extending or duplicating anything.
-            if (isFormerMember(member)) return { changed: false, state: toRoomState(room) }
+            if (isFormerMember(member)) return false
 
             if (activeMembers(room.members).length <= 1) {
                 throw conflict('the last active member cannot leave the room', 'LAST_ACTIVE_MEMBER')
             }
-            const balance = balancesOf(room).get(member.id) ?? 0n
+            // Exact and lock-protected: the same fold as `balancesOf`, computed
+            // by the database so the lock is not held while the ledger loads.
+            const balance = (await roomBalances(tx, room)).get(member.id) ?? 0n
             if (balance !== 0n) {
                 throw conflict('settle this member to exactly zero before removing them', 'MEMBER_BALANCE_NOT_ZERO')
             }
@@ -167,8 +170,8 @@ export const DELETE = (request: Request, ctx: Ctx) =>
                     detail: { lifecycle: 'former', historyPreserved: true },
                 },
             })
-            return { changed: true, state: toRoomState(await loadRoom(slug, tx)) }
+            return true
         })
-        if (result.changed) publish(initial.id)
-        return result.state
+        if (changed) publish(initial.id)
+        return toRoomState(await loadRoom(slug))
     })

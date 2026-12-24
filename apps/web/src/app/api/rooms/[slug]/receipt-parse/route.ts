@@ -18,7 +18,7 @@
 
 import { ApiError, badRequest, json, readJsonCapped, respond } from '@/server/http'
 import { WRITE_LIMIT, enforceRateLimit, meterRoomLookup, type Limit } from '@/server/rateLimit'
-import { loadRoom } from '@/server/roomState'
+import { loadRoomRoster } from '@/server/roomState'
 import { modelEnabled } from '@/server/model'
 import { MAX_IMAGE_BASE64_CHARS, enforceRoomScanLimit, parseReceipt } from '@/server/receipt'
 import { acquireReceiptScanSlot } from '@/server/receiptConcurrency'
@@ -81,7 +81,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             // A room slug is the room credential. Share the same miss budget as
             // every other slug lookup so this route cannot become a parallel room-
             // existence oracle just because it also has a stricter model-cost cap.
-            const room = await meterRoomLookup(request, () => loadRoom(slug))
+            const room = await meterRoomLookup(request, () => loadRoomRoster(slug))
             // Per-room after per-IP, and after the room is known to exist: the daily
             // allowance belongs to a real room, not to a slug someone guessed.
             enforceRoomScanLimit(room.id)

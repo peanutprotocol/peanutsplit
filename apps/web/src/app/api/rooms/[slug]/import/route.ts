@@ -3,7 +3,7 @@ import { publish } from '@/server/events'
 import { badRequest, memberTokenOf, readJsonCapped, respond } from '@/server/http'
 import { MAX_IMPORT_BODY_BYTES, assertImportCardinality, assertImportsEnabled } from '@/server/importRequest'
 import { IMPORT_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoomRoster, toRoomState } from '@/server/roomState'
 import { importIntoRoom } from '@/server/splitwiseImport'
 import { importIntoRoomSchema } from '@/server/validation'
 
@@ -31,7 +31,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         )
         assertImportCardinality(raw)
         const body = importIntoRoomSchema.parse(raw)
-        const room = await loadRoom(slug)
+        const room = await loadRoomRoster(slug)
         const result = await importIntoRoom(room, body, request, memberTokenOf(request))
 
         if (!result.alreadyImported) publish(room.id)
