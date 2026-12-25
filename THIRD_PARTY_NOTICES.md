@@ -9,9 +9,10 @@ texts live in `LICENSES/`.
 
 The 300 expense-subject geometries in `design/doodles/parts/14-expense-subjects.json` are traced from
 [Lucide](https://lucide.dev), part of which Lucide itself derives from
-[Feather](https://feathericons.com). The generated module
-`apps/web/src/components/ui/doodles.ts` aggregates those geometries with Squirrel Labs drawings, so
-it carries all three licenses at once and its header says so.
+[Feather](https://feathericons.com). The generated modules in `apps/web/src/components/ui/`
+(`doodles.ts`, `doodle-names.ts`, `doodle-paths-core.ts`, `doodle-paths-subjects.ts`) aggregate those
+geometries with Squirrel Labs drawings, so they carry all three licenses at once and their headers
+say so.
 
 > Copyright (c) Lucide Contributors — ISC License. See [`LICENSES/ISC.txt`](LICENSES/ISC.txt).
 >

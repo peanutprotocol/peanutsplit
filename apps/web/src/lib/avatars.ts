@@ -15,11 +15,11 @@
  * a drawing can be improved everywhere without migrating data.
  */
 
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 
 export interface PersonaArt {
     kind: 'persona'
-    doodle: DoodleName
+    doodle: CoreDoodleName
     label: string
     vibe: string
     background: string
@@ -29,7 +29,7 @@ export interface PersonaArt {
 
 export interface DoodleArt {
     kind: 'doodle'
-    doodle: DoodleName
+    doodle: CoreDoodleName
     label: string
     vibe: string
     background: string
@@ -40,7 +40,7 @@ export interface DoodleArt {
 export type AvatarArt = PersonaArt | DoodleArt
 
 const persona = (
-    doodle: DoodleName,
+    doodle: CoreDoodleName,
     label: string,
     vibe: string,
     background: string,
@@ -49,7 +49,7 @@ const persona = (
 ): PersonaArt => ({ kind: 'persona', doodle, label, vibe, background, accent, ink })
 
 const classic = (
-    doodle: DoodleName,
+    doodle: CoreDoodleName,
     label: string,
     vibe: string,
     background: string,

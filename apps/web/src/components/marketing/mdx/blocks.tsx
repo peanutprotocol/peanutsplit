@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { LandingPersona } from '@/components/marketing/LandingPersona'
 import { buttonClassName } from '@/components/ui/button-style'
 import { Doodle } from '@/components/ui/Doodle'
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 import { Icon } from '@/components/ui/Icon'
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/locales'
 import { castPersona } from '@/lib/cast'
@@ -188,7 +188,7 @@ function withSpotDoodles(children: ReactNode, context: ContentRenderContext | un
     return Children.map(children, (child, index) => {
         if (!spots.includes(index) || !isValidElement(child)) return child
         const doodle = spotDoodle(context.seed, context.chapter, index)
-        return cloneElement(child as ReactElement<{ doodle?: DoodleName }>, { doodle })
+        return cloneElement(child as ReactElement<{ doodle?: CoreDoodleName }>, { doodle })
     })
 }
 
@@ -213,7 +213,7 @@ export function Steps({
     )
 }
 
-export function Step({ title, children, doodle }: { title: string; children: ReactNode; doodle?: DoodleName }) {
+export function Step({ title, children, doodle }: { title: string; children: ReactNode; doodle?: CoreDoodleName }) {
     return (
         <li className="split-step relative rounded-sm border border-n-1 bg-white py-4 pl-11 pr-4">
             {doodle && (
@@ -359,7 +359,7 @@ export function ChecklistItem({
 }: {
     title: string
     children: ReactNode
-    doodle?: DoodleName
+    doodle?: CoreDoodleName
 }) {
     return (
         // `split-checklist-item` punches a perforated tear-line out of the left border via

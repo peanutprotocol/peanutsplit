@@ -2,7 +2,7 @@ import { distance } from 'fastest-levenshtein'
 
 import expenseCatalogJson from './expense-category-catalog.json'
 
-import { isDoodleName, type DoodleName } from '@/components/ui/doodles'
+import { isDoodleName, type DoodleName } from '@/components/ui/doodle-names'
 
 export const EXPENSE_CATEGORY_IDS = [
     'food-drink',

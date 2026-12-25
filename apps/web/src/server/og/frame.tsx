@@ -22,7 +22,7 @@
  *  - inline styles only; no class names, no Tailwind, no CSS variables
  *  - text lives in a leaf element, never as a sibling of another element
  */
-import type { DoodleName } from '@/components/ui/doodles'
+import type { DoodleName } from '@/components/ui/doodle-names'
 import { avatarPalette, avatarPaletteForIdentity, isAvatarPaletteKey } from '@/lib/avatar-palettes'
 import { avatarArt } from '@/lib/avatars'
 import { siteUrl } from '@/lib/site'

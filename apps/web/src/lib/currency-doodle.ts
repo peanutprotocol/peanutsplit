@@ -1,4 +1,5 @@
-import { isDoodleName, type DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
+import { isCoreDoodleName } from '@/components/ui/doodle-paths-core'
 import { CATALOG_BY_CODE } from '@/lib/currency-catalog'
 
 /**
@@ -62,21 +63,21 @@ const CODES_BY_DOODLE = {
     rupiah: 'IDR',
     ringgit: 'MYR',
     shilling: 'KES SOS TZS UGX',
-} satisfies Partial<Record<DoodleName, string>>
+} satisfies Partial<Record<CoreDoodleName, string>>
 
 /**
  * Code to drawing, resolved once at module load.
  *
  * Two filters run here, and both are load-bearing. `CATALOG_BY_CODE.has` drops the codes above that
  * are not currencies, so they reach the invented-ticker branch instead of borrowing a real sign.
- * `isDoodleName` carries the compile-time key check through `Object.entries`, which widens the
+ * `isCoreDoodleName` carries the compile-time key check through `Object.entries`, which widens the
  * drawing name back to `string`; without it a renamed drawing would reach `DOODLE[name]` as
  * undefined and render an empty `<path>` — a blank square where a sign belongs, which reads as a
  * broken font.
  */
-const DOODLE_BY_CURRENCY: ReadonlyMap<string, DoodleName> = new Map(
+const DOODLE_BY_CURRENCY: ReadonlyMap<string, CoreDoodleName> = new Map(
     Object.entries(CODES_BY_DOODLE).flatMap(([name, codes]) =>
-        isDoodleName(name)
+        isCoreDoodleName(name)
             ? codes
                   .split(' ')
                   .filter((code) => CATALOG_BY_CODE.has(code))
@@ -104,7 +105,7 @@ const DOODLE_BY_CURRENCY: ReadonlyMap<string, DoodleName> = new Map(
  * return to decide. That is gone: 61 of the 162 catalog codes have no symbol at all, so the fallback
  * ran out of characters exactly where it was needed.
  */
-export function currencyDoodle(code: string): DoodleName {
+export function currencyDoodle(code: string): CoreDoodleName {
     const upper = code.toUpperCase()
     const drawn = DOODLE_BY_CURRENCY.get(upper)
     if (drawn) return drawn

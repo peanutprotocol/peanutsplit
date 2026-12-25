@@ -38,8 +38,8 @@ vi.mock('next-intl', () => ({
         values ? `${key}:${Object.values(values).join(',')}` : key,
 }))
 
-vi.mock('@/components/ui/Doodle', () => ({
-    Doodle: ({ name, label, size, weight }: { name: string; label?: string; size?: number; weight?: number }) =>
+const { DoodleStub } = vi.hoisted(() => ({
+    DoodleStub: ({ name, label, size, weight }: { name: string; label?: string; size?: number; weight?: number }) =>
         createElement('span', {
             'aria-label': label,
             'aria-hidden': label ? undefined : true,
@@ -48,6 +48,10 @@ vi.mock('@/components/ui/Doodle', () => ({
             'data-doodle-weight': weight,
         }),
 }))
+
+vi.mock('@/components/ui/Doodle', () => ({ Doodle: DoodleStub }))
+// The row's subject art renders through <SubjectDoodle>, which carries the subject table.
+vi.mock('@/components/ui/SubjectDoodle', () => ({ SubjectDoodle: DoodleStub }))
 
 vi.mock('@/lib/offline-queue', () => ({
     isQueuedExpenseId: () => false,

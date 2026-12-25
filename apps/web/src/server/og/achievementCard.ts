@@ -18,7 +18,7 @@
  * tests and could be logged, and the slug is the room's credential.
  */
 import { isLookupSafeSlug } from '@/server/slug'
-import { type DoodleName } from '@/components/ui/doodles'
+import { type DoodleName } from '@/components/ui/doodle-names'
 import { AWARD_IDS, type AlterEgoCardParams, type AwardId, type CardKind } from '@/lib/achievements-contract'
 import { isAvatarPaletteKey } from '@/lib/avatar-palettes'
 import { isAvatarKey } from '@/lib/avatars'

@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { cn } from '@/lib/cn'
 import type { CurrencyInfo, RoomState } from '@/lib/api-types'
 import type { ExpenseCategoryId } from '@/lib/expense-category'
-import type { DoodleName } from '@/components/ui/doodles'
+import type { DoodleName } from '@/components/ui/doodle-names'
 import { Doodle } from '@/components/ui/Doodle'
+import { SubjectDoodle } from '@/components/ui/SubjectDoodle'
 import { Icon } from '@/components/ui/Icon'
 import {
     COMPOSER_CURRENCY_SLOT,
@@ -218,7 +219,7 @@ export function ExpenseComposer({
                                     category.value === option.id ? 'shadow-2 bg-primary-3' : 'bg-white'
                                 )}
                             >
-                                <Doodle name={option.doodle} size={22} weight={1.6} />
+                                <SubjectDoodle name={option.doodle} size={22} weight={1.6} />
                                 <span aria-hidden="true" className="mt-1 max-w-14 truncate">
                                     {option.label}
                                 </span>

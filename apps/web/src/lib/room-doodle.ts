@@ -1,4 +1,4 @@
-import { isDoodleName, type DoodleName } from '@/components/ui/doodles'
+import { isDoodleName, type DoodleName } from '@/components/ui/doodle-names'
 import { kebab } from '@/lib/slugify'
 
 /**
@@ -173,7 +173,7 @@ const KEYWORDS: ReadonlyArray<readonly [DoodleName | string, readonly string[]]>
 
 /** Nothing matched. The peanut is the app's own mark, so an unrecognised room still looks like
  *  it belongs here rather than like a missing asset. */
-export const FALLBACK_DOODLE: DoodleName = 'peanut'
+export const FALLBACK_DOODLE = 'peanut' satisfies DoodleName
 
 /**
  * The drawing for a room name, or the peanut.

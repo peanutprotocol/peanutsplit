@@ -18,7 +18,7 @@
  * inline in `compute` — is copy nothing checks and nothing can translate.
  */
 
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 import type { IndexedLocale } from '@/i18n/locales'
 
 /**
@@ -321,7 +321,7 @@ export interface Tool {
      * From the app's own set, because the point of it is that a calculator looks like the thing
      * the CTA opens. Art only — the cast never speaks on a tool page and no character is named.
      */
-    doodle: DoodleName
+    doodle: CoreDoodleName
     /** ISO date of the last meaningful edit. The sitemap's `lastModified`. */
     updated: string
     /**

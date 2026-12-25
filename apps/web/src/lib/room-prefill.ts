@@ -1,4 +1,4 @@
-import { isDoodleName } from '@/components/ui/doodles'
+import { isDoodleName } from '@/components/ui/doodle-names'
 import { CATALOG_BY_CODE } from '@/lib/currency-catalog'
 import { firstValue, withParams, type Query, type Utm } from '@/lib/utm'
 

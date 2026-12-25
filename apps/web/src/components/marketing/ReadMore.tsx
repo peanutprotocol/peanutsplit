@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { motion, type Variants } from 'motion/react'
 import { Doodle } from '@/components/ui/Doodle'
-import type { DoodleName } from '@/components/ui/doodles'
+import type { CoreDoodleName } from '@/components/ui/doodle-names'
 import { Icon } from '@/components/ui/Icon'
 import { useMotionAllowed } from '@/lib/use-motion'
 import { useFeedback } from '@/lib/use-settings'
@@ -122,7 +122,7 @@ export function ReadMore() {
     }
     const features: Array<{
         key: 'currency' | 'splits' | 'exact' | 'live' | 'offline' | 'home' | 'transfers'
-        doodle: DoodleName
+        doodle: CoreDoodleName
     }> = [
         { key: 'currency', doodle: 'globe' },
         { key: 'splits', doodle: 'slice' },
@@ -132,7 +132,7 @@ export function ReadMore() {
         { key: 'home', doodle: 'phone' },
         { key: 'transfers', doodle: 'swap' },
     ]
-    const methods: Array<{ key: 'cash' | 'bank'; doodle: DoodleName }> = [
+    const methods: Array<{ key: 'cash' | 'bank'; doodle: CoreDoodleName }> = [
         { key: 'cash', doodle: 'cash' },
         { key: 'bank', doodle: 'bank' },
     ]
