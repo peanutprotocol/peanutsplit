@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expenseLabel, expenseRowLabel, relativeTime } from './dates'
 
 const EN = { locale: 'en', today: 'Today', yesterday: 'Yesterday' }
@@ -6,6 +6,19 @@ const EN = { locale: 'en', today: 'Today', yesterday: 'Yesterday' }
 /** A fixed "now" so the buckets are asserted and not the clock. */
 const NOW = new Date('2026-07-30T12:00:00.000Z')
 const ago = (seconds: number): string => new Date(NOW.getTime() - seconds * 1000).toISOString()
+
+/**
+ * These helpers read the clock in the process's own time zone on purpose: they
+ * run in the reader's browser, and "2:32 PM" has to be the reader's 2:32 PM.
+ * So the expected strings below only hold in one zone. Pin it to UTC here
+ * rather than inherit whatever the machine running the suite is set to.
+ */
+beforeEach(() => {
+    vi.stubEnv('TZ', 'UTC')
+})
+afterEach(() => {
+    vi.unstubAllEnvs()
+})
 
 const stamp = (iso: string, locale = 'en'): string => relativeTime(iso, { locale, justNow: 'just now' }, NOW)
 
@@ -132,5 +145,12 @@ describe('expenseRowLabel — under a day heading, the clock is what separates t
         expect(first).not.toBe(second)
         expect(first).toBe('Today, 2:32:07 PM')
         expect(second).toBe('Today, 2:32:45 PM')
+    })
+
+    it("reads the clock in the reader's own time zone, not in UTC", () => {
+        // The other cases are pinned to UTC; this one proves that pin is a test
+        // fixture and not the behaviour. São Paulo is UTC-3 all year.
+        vi.stubEnv('TZ', 'America/Sao_Paulo')
+        expect(expenseRowLabel('', '2026-07-30T14:32:07.000Z', EN, NOW)).toBe('Today, 11:32:07 AM')
     })
 })
