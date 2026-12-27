@@ -3,7 +3,7 @@ import { publish } from '@/server/events'
 import { memberTokenOf, readJson, respond } from '@/server/http'
 import { actorFromToken, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
 import { WRITE_LIMIT, enforceRateLimit, meterRoomLookup } from '@/server/rateLimit'
-import { loadRoom, roomStateBySlug, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, roomStateBySlug, toRoomState } from '@/server/roomState'
 import { roomSettingsSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export const PATCH = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug } = await ctx.params
         const body = roomSettingsSchema.parse(await readJson(request))
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
         const result = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
             const room = await loadRoom(slug, tx)

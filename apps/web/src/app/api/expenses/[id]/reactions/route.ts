@@ -28,7 +28,7 @@ import { prisma } from '@/server/db'
 import { publish } from '@/server/events'
 import { conflict, notFound, readJson, respond } from '@/server/http'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { assertProvenMember, loadRoom, loadRoomById, toRoomState } from '@/server/roomState'
+import { assertProvenMember, loadRoomById, loadRoomRosterById, toRoomState } from '@/server/roomState'
 import { actorForMember, appendRoomAuditEvent, lockRoomWrite } from '@/server/history'
 import { reactionSchema } from '@/server/validation'
 
@@ -51,7 +51,7 @@ async function authorize(request: Request, ctx: Ctx) {
     // seen — writing one would be writing into the dark.
     if (expense.deletedAt) throw conflict('this expense was deleted', 'EXPENSE_DELETED')
 
-    const room = await loadRoomById(expense.roomId)
+    const room = await loadRoomRosterById(expense.roomId)
     assertProvenMember(room, body.memberId, body.memberToken)
     return { expense, room, body }
 }
@@ -74,7 +74,7 @@ export const POST = (request: Request, ctx: Ctx) =>
             })
             if (!currentExpense) throw notFound('expense not found', 'EXPENSE_NOT_FOUND')
             if (currentExpense.deletedAt) throw conflict('this expense was deleted', 'EXPENSE_DELETED')
-            const lockedRoom = await loadRoom(room.slug, tx)
+            const lockedRoom = await loadRoomRosterById(room.id, tx)
             assertProvenMember(lockedRoom, body.memberId, body.memberToken)
             const created = await tx.expenseReaction.createMany({
                 data: [{ expenseId: expense.id, memberId: body.memberId, emoji: body.emoji }],
@@ -120,7 +120,7 @@ export const DELETE = (request: Request, ctx: Ctx) =>
             })
             if (!currentExpense) throw notFound('expense not found', 'EXPENSE_NOT_FOUND')
             if (currentExpense.deletedAt) throw conflict('this expense was deleted', 'EXPENSE_DELETED')
-            const lockedRoom = await loadRoom(room.slug, tx)
+            const lockedRoom = await loadRoomRosterById(room.id, tx)
             assertProvenMember(lockedRoom, body.memberId, body.memberToken)
             const removed = await tx.expenseReaction.deleteMany({
                 where: { expenseId: expense.id, memberId: body.memberId, emoji: body.emoji },
