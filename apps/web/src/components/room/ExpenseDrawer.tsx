@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -120,6 +121,9 @@ const ALL_SPLIT_MODES = ['EQUAL', ...ADVANCED_SPLIT_MODES] as const
 const DRAFT_PAYER_OPTION = '__draft-payer__'
 type ManualFxRateSource = 'expense' | 'typed' | null
 
+/** The address bar's query string, normalised the way `URLSearchParams` prints it. */
+const addressBarSearch = () => new URLSearchParams(window.location.search).toString()
+
 export function ExpenseDrawer({
     open,
     suspended = false,
@@ -220,6 +224,13 @@ export function ExpenseDrawer({
     const validationAlertRef = useRef<HTMLParagraphElement>(null)
     const formerRoleWarningRef = useRef<HTMLParagraphElement>(null)
     const scanHistoryMarkerRef = useRef<string | null>(null)
+    // The query string the router has rendered, which can trail the address bar
+    // while a nuqs update (such as the `?add=1` that opened this drawer) is still
+    // being applied. Null outside the app router.
+    const routerSearch = useSearchParams()?.toString() ?? null
+    const routerSearchRef = useRef(routerSearch)
+    routerSearchRef.current = routerSearch
+    const [scanHistoryDeferred, setScanHistoryDeferred] = useState(false)
     const sharedHandoffRef = useRef<Promise<void> | null>(null)
     const mountedRef = useRef(false)
     const openRef = useRef(open)
@@ -273,12 +284,42 @@ export function ExpenseDrawer({
         }
     }, [])
 
-    const armScanHistory = useCallback(() => {
+    const pushScanHistory = useCallback(() => {
         if (scanHistoryMarkerRef.current) return
         const marker = `${Date.now()}-${Math.random().toString(36).slice(2)}`
         window.history.pushState({ ...window.history.state, peanutSplitScanner: marker }, '', window.location.href)
         scanHistoryMarkerRef.current = marker
     }, [])
+
+    /**
+     * Add the scanner's same-URL Back boundary, once the router has caught up
+     * with the address bar. nuqs drops its pending URL state on any history push
+     * it did not make and falls back to the router's query string. Pushing while
+     * that query string still lacks `?add=1` (tapping the camera right after
+     * opening the drawer on a slow phone) made `open` false for one render, which
+     * cancelled the scanner and reset the form. Until then the scanner is open
+     * without its Back boundary, and the effect below adds it.
+     */
+    const armScanHistory = useCallback(() => {
+        if (scanHistoryMarkerRef.current) return
+        const routerSearchNow = routerSearchRef.current
+        if (routerSearchNow !== null && routerSearchNow !== addressBarSearch()) {
+            setScanHistoryDeferred(true)
+            return
+        }
+        pushScanHistory()
+    }, [pushScanHistory])
+
+    useEffect(() => {
+        if (!scanHistoryDeferred) return
+        if (!scannerOpen) {
+            setScanHistoryDeferred(false)
+            return
+        }
+        if (routerSearch !== null && routerSearch !== addressBarSearch()) return
+        setScanHistoryDeferred(false)
+        pushScanHistory()
+    }, [scanHistoryDeferred, scannerOpen, routerSearch, pushScanHistory])
 
     const closeScanner = useCallback((action: 'scan-cancelled' | 'scan-applied') => {
         const marker = scanHistoryMarkerRef.current

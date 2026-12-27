@@ -6,6 +6,21 @@ const browserName =
     process.env.E2E_BROWSER === 'firefox' || process.env.E2E_BROWSER === 'webkit' ? process.env.E2E_BROWSER : 'chromium'
 
 /**
+ * Room-creation caps for the server under test. Production caps new rooms per network and
+ * deployment-wide (`src/server/usageBudget.ts`, counted in Postgres). A run creates more rooms
+ * than the deployment-wide default of 40 an hour, and specs that send no `x-forwarded-for` all
+ * count as one network with a default of 10. Once a cap ran out, every later room-creating spec
+ * failed on a 429 that reads like a broken redirect (the page stays on /new). The caps have their
+ * own unit tests; here they would only decide which specs run out first. Set any of these
+ * variables to test a cap end to end.
+ */
+const roomBudgetEnv = {
+    SPLIT_ROOM_BUDGET_PER_NETWORK_HOURLY: process.env.SPLIT_ROOM_BUDGET_PER_NETWORK_HOURLY ?? '100000',
+    SPLIT_ROOM_BUDGET_HOURLY: process.env.SPLIT_ROOM_BUDGET_HOURLY ?? '100000',
+    SPLIT_ROOM_BUDGET_DAILY: process.env.SPLIT_ROOM_BUDGET_DAILY ?? '100000',
+}
+
+/**
  * Mobile-first: 390x844 is the design target.
  *
  * The webServer runs the real app against the real local dev database — these
@@ -51,6 +66,7 @@ export default defineConfig({
                   DATABASE_URL:
                       process.env.E2E_DATABASE_URL ?? 'postgresql://split:split@localhost:5433/peanut_split_dev',
                   SPLIT_FX_MODE: 'static',
+                  ...roomBudgetEnv,
                   NEXT_PUBLIC_BASE_URL: baseURL,
                   // Keep the notification control in the e2e surface. Tests that exercise it
                   // stop at the browser permission result, so this short fixture key is never

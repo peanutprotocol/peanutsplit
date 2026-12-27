@@ -353,12 +353,19 @@ export function LinkMoment({
                                         onClick={copy}
                                         aria-label={copied ? t('copied') : t('copy')}
                                         data-testid="copy-link"
+                                        // `MotionConfig`'s reduced motion only drops transforms, so the
+                                        // colour change is made instant here as well, and the button
+                                        // starts at its resting colour instead of fading to it on mount.
+                                        initial={false}
                                         animate={
                                             copied
-                                                ? { scale: [1, 1.08, 1], backgroundColor: '#98E9AB' }
+                                                ? {
+                                                      scale: motionAllowed ? [1, 1.08, 1] : 1,
+                                                      backgroundColor: '#98E9AB',
+                                                  }
                                                 : { scale: 1, backgroundColor: 'rgba(255,255,255,0)' }
                                         }
-                                        transition={{ duration: 0.22 }}
+                                        transition={motionAllowed ? { duration: 0.22 } : { duration: 0 }}
                                         className="flex size-10 shrink-0 items-center justify-center rounded-sm transition-transform active:translate-y-px"
                                     >
                                         <AnimatePresence mode="popLayout" initial={false}>
@@ -367,7 +374,11 @@ export function LinkMoment({
                                                 initial={{ scale: 0.3, rotate: copied ? -120 : 0, opacity: 0 }}
                                                 animate={{ scale: 1, rotate: 0, opacity: 1 }}
                                                 exit={{ scale: 0.3, opacity: 0 }}
-                                                transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                                                transition={
+                                                    motionAllowed
+                                                        ? { type: 'spring', stiffness: 520, damping: 20 }
+                                                        : { duration: 0 }
+                                                }
                                                 className="flex items-center justify-center"
                                             >
                                                 <Icon name={copied ? 'check' : 'copy'} size={15} />
