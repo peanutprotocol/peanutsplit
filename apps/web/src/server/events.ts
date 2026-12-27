@@ -30,6 +30,52 @@ export type Poke = () => void
 const rooms = new Map<string, Set<Poke>>()
 let total = 0
 
+/** How often the gauge line is written while any stream is open. */
+export const STREAM_GAUGE_MS = 60_000
+
+let gauge: ReturnType<typeof setInterval> | null = null
+/** `open` in the last line written. Starts at 0, so a quiet process logs nothing. */
+let lastLoggedOpen = 0
+
+/**
+ * One grep-able line about this process's open streams, for whoever watches
+ * the logs: `[streams] open=12 rooms=5 max_room=3 cap=2000`. Counts only — a
+ * room id is as good as the room's link, so none ever reaches a log.
+ */
+export function streamGaugeLine(): string {
+    let maxRoom = 0
+    for (const set of rooms.values()) if (set.size > maxRoom) maxRoom = set.size
+    return `[streams] open=${total} rooms=${rooms.size} max_room=${maxRoom} cap=${MAX_SUBSCRIBERS_TOTAL}`
+}
+
+/**
+ * Writes the line while streams are open, writes it once more on the way back
+ * to zero, then stops its own timer so an idle process carries none. The next
+ * `subscribe` starts it again.
+ */
+function tickGauge(): void {
+    if (total === 0 && lastLoggedOpen === 0) {
+        stopGauge()
+        return
+    }
+    console.info(streamGaugeLine())
+    lastLoggedOpen = total
+    if (total === 0) stopGauge()
+}
+
+/** One interval per process, started lazily and `unref`'d: a gauge must never
+ *  be the reason a process stays alive. */
+function startGauge(): void {
+    if (gauge) return
+    gauge = setInterval(tickGauge, STREAM_GAUGE_MS)
+    gauge.unref?.()
+}
+
+function stopGauge(): void {
+    if (gauge) clearInterval(gauge)
+    gauge = null
+}
+
 /**
  * Register a stream for `roomId`. Returns the unsubscribe function, or `null`
  * when either cap is already reached — the caller answers 204 and the client
@@ -48,6 +94,7 @@ export function subscribe(roomId: string, onPoke: Poke): (() => void) | null {
     if (!existing) rooms.set(roomId, set)
     set.add(onPoke)
     total += 1
+    startGauge()
 
     let released = false
     return () => {
@@ -90,4 +137,6 @@ export const subscriberCount = (roomId?: string): number =>
 export function resetEvents(): void {
     rooms.clear()
     total = 0
+    stopGauge()
+    lastLoggedOpen = 0
 }

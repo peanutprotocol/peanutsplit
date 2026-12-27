@@ -1,7 +1,7 @@
 import { prisma } from '@/server/db'
 import { notFound, respond } from '@/server/http'
 import { WRITE_LIMIT, enforceRateLimit } from '@/server/rateLimit'
-import { loadRoom, toRoomState } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import type { RoomStateWithMember } from '@/lib/api-types'
 import { lockRoomWrite } from '@/server/history'
 import { activeMember } from '@/lib/members'
@@ -24,7 +24,7 @@ export const POST = (request: Request, ctx: Ctx) =>
         enforceRateLimit(request, WRITE_LIMIT, 'member-claim')
         const { slug, memberId } = await ctx.params
         return prisma.$transaction(async (tx) => {
-            const room = await loadRoom(slug, tx)
+            const room = await loadRoomRoster(slug, tx)
             await lockRoomWrite(tx, room.id)
             const lockedRoom = await loadRoom(slug, tx)
             const member = activeMember(lockedRoom.members, memberId)

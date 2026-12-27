@@ -3,6 +3,7 @@ import { isLookupSafeSlug } from '@/server/slug'
 import { subscribe, type Poke } from '@/server/events'
 import { errorEnvelope, notFound } from '@/server/http'
 import { EVENTS_LIMIT, enforceRateLimit } from '@/server/rateLimit'
+import { ROOM_STREAM_ROTATE_EVENT } from '@/lib/realtime-contract'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,28 @@ const POKE = 'data: bump\n\n'
  *  a minute; 25s sits under the usual 30s idle timeout with room to spare. */
 const HEARTBEAT = ': keepalive\n\n'
 const HEARTBEAT_MS = 25_000
+
+/**
+ * The longest one stream may live. Cleanup otherwise rests entirely on the
+ * request's abort signal, and any path that runs this handler without a real
+ * socket behind it (an internal fetch, a proxy holding the upstream half open)
+ * would keep the subscriber slot and the heartbeat timer forever. A ceiling
+ * turns every such leak into one that heals by itself.
+ *
+ * Fifteen minutes: a tab open all day re-opens about four times an hour, well
+ * inside `EVENTS_LIMIT`, and the client reconnects at once on the rotate frame
+ * and refetches the room on open, so nothing is missed and nothing visible
+ * changes.
+ */
+export const MAX_STREAM_MS = 15 * 60_000
+
+/** Lifetimes are shortened by up to this much at random. Streams opened together
+ *  — every phone after a deploy — would otherwise all rotate in the same second,
+ *  every fifteen minutes, forever. */
+export const STREAM_LIFETIME_JITTER_MS = 90_000
+
+/** Sent just before a lifetime close. Named, so it never reaches `onmessage`. */
+const ROTATE = `event: ${ROOM_STREAM_ROTATE_EVENT}\ndata: ${ROOM_STREAM_ROTATE_EVENT}\n\n`
 
 /**
  * Everything that has to succeed before a stream can exist, in one throwing
@@ -73,23 +96,37 @@ export const GET = async (request: Request, ctx: Ctx): Promise<Response> => {
 
     const encoder = new TextEncoder()
     let heartbeat: ReturnType<typeof setInterval> | null = null
+    let lifetime: ReturnType<typeof setTimeout> | null = null
+    let sink: ReadableStreamDefaultController<Uint8Array> | null = null
+    let closed = false
+
+    /**
+     * The ONE cleanup, reached from every way a stream can end: the client hung
+     * up (abort), the runtime cancelled the body, an enqueue failed, or the
+     * lifetime ran out. Each releases the slot, both timers and the abort
+     * listener exactly once; `release` is itself idempotent as a second guard.
+     */
+    const close = () => {
+        if (closed) return
+        closed = true
+        release()
+        if (heartbeat) clearInterval(heartbeat)
+        if (lifetime) clearTimeout(lifetime)
+        heartbeat = null
+        lifetime = null
+        push = null
+        request.signal.removeEventListener('abort', close)
+        try {
+            sink?.close()
+        } catch {
+            // Already closed by the runtime when the client hung up.
+        }
+        sink = null
+    }
 
     const stream = new ReadableStream<Uint8Array>({
         start(controller) {
-            let closed = false
-            const close = () => {
-                if (closed) return
-                closed = true
-                release()
-                if (heartbeat) clearInterval(heartbeat)
-                push = null
-                try {
-                    controller.close()
-                } catch {
-                    // Already closed by the runtime when the client hung up.
-                }
-            }
-
+            sink = controller
             push = (chunk: string) => {
                 try {
                     controller.enqueue(encoder.encode(chunk))
@@ -100,22 +137,36 @@ export const GET = async (request: Request, ctx: Ctx): Promise<Response> => {
                 }
             }
 
+            // Closing the tab, navigating away, or the platform reaping an idle
+            // connection all arrive here — this is the only cleanup that fires
+            // for the common case. A signal that is ALREADY aborted never fires
+            // the event, so that case has to be checked by hand or the slot
+            // would be held for the whole lifetime.
+            if (request.signal.aborted) {
+                close()
+                return
+            }
+            request.signal.addEventListener('abort', close)
+
             // Flush something immediately: a proxy that buffers until the first
             // byte would otherwise hold the response open with the browser still
             // in CONNECTING, and the client would sit on the 8s poll believing
             // the socket never opened.
             push(': open\n\n')
             heartbeat = setInterval(() => push?.(HEARTBEAT), HEARTBEAT_MS)
-
-            // Closing the tab, navigating away, or the platform reaping an idle
-            // connection all arrive here — this is the only cleanup that fires
-            // for the common case.
-            request.signal.addEventListener('abort', close)
+            lifetime = setTimeout(
+                () => {
+                    // Tell the client this is a planned end so it reconnects at
+                    // once rather than backing off, then end the stream cleanly.
+                    push?.(ROTATE)
+                    close()
+                },
+                MAX_STREAM_MS - Math.floor(Math.random() * STREAM_LIFETIME_JITTER_MS)
+            )
         },
         cancel() {
-            release()
-            if (heartbeat) clearInterval(heartbeat)
-            push = null
+            sink = null
+            close()
         },
     })
 
