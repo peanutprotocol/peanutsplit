@@ -40,6 +40,7 @@ import { inviteFonts, ogFonts } from '@/server/og/fonts'
 import { OG_CACHE_CONTROL, OG_SIZE } from '@/server/og/frame'
 import { enforceRateLimit, LOOKUP_MISS_LIMIT, LOOKUP_MISS_SCOPE } from '@/server/rateLimit'
 import { ApiError, readJsonCapped } from '@/server/http'
+import { brandFallback, spendRenderBudget } from '@/server/og/renderBudget'
 
 // Prisma + `fs` for the fonts: this cannot run on the edge.
 export const runtime = 'nodejs'
@@ -50,17 +51,27 @@ const isCardKind = (value: string): value is CardKind => (CARD_KINDS as readonly
 
 const personalizedCacheControl = 'private, no-store'
 
+const fontsFor = (fontSet: 'achievement' | 'invite') => (fontSet === 'invite' ? inviteFonts() : ogFonts())
+
 async function cardResponse(
     request: Request,
-    lookupPromise: ReturnType<typeof loadAchievementCard>,
+    lookupCard: () => ReturnType<typeof loadAchievementCard>,
     cacheControl: string,
     fontSet: 'achievement' | 'invite'
 ) {
+    // Over the render budget: the brand card from memory, and no room lookup.
+    if (!spendRenderBudget(request)) {
+        return brandFallback(
+            `card:${fontSet}`,
+            async () => new ImageResponse(renderAchievementCard(null), { ...OG_SIZE, fonts: await fontsFor(fontSet) })
+        )
+    }
+
     // A miss and a failed lookup are not the same fact. Only a miss is evidence
     // about whether the room exists, so only a miss may spend from the budget.
     const [fonts, lookup] = await Promise.all([
-        fontSet === 'invite' ? inviteFonts() : ogFonts(),
-        lookupPromise.then(
+        fontsFor(fontSet),
+        lookupCard().then(
             (card) => ({ card, missed: card === null }),
             () => ({ card: null, missed: false })
         ),
@@ -102,7 +113,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
     return cardResponse(
         request,
-        loadAchievementCard(slug, kind, alterEgo),
+        () => loadAchievementCard(slug, kind, alterEgo),
         OG_CACHE_CONTROL,
         kind === 'invite' ? 'invite' : 'achievement'
     )
@@ -135,5 +146,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
         // A malformed or absent body is the anonymous invite, not a dead button.
     }
 
-    return cardResponse(request, loadInviteCard(slug, memberId), personalizedCacheControl, 'invite')
+    return cardResponse(request, () => loadInviteCard(slug, memberId), personalizedCacheControl, 'invite')
 }

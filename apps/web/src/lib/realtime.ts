@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { ROOM_STREAM_ROTATE_EVENT } from './realtime-contract'
 
 /** First retry. Doubling from here, so a server that comes straight back is
  *  noticed within a second. */
@@ -39,6 +40,128 @@ export interface RoomEvents {
     connected: boolean
 }
 
+/** The slice of `EventSource` the connection logic uses — a seam for tests. */
+export interface StreamSource {
+    readonly readyState: number
+    onopen: ((event: Event) => void) | null
+    onmessage: ((event: MessageEvent) => void) | null
+    onerror: ((event: Event) => void) | null
+    addEventListener(type: string, listener: () => void): void
+    close(): void
+}
+
+/** `EventSource.OPEN`, spelled out so this module runs where EventSource does not. */
+const OPEN = 1
+
+export interface RoomStreamHandlers {
+    onPoke: () => void
+    onConnected: (connected: boolean) => void
+}
+
+export interface RoomStreamConnection {
+    /** Back in the foreground: refetch once, and reopen unless provably OPEN. */
+    resume(): void
+    /** Unmount. Closes the socket and cancels any pending retry. */
+    stop(): void
+}
+
+/**
+ * The connection loop, free of React and of `document` so it can be driven by a
+ * fake source in tests. `useRoomEvents` is the only production caller.
+ */
+export function connectRoomStream(
+    slug: string,
+    handlers: RoomStreamHandlers,
+    createSource: (url: string) => StreamSource
+): RoomStreamConnection {
+    let source: StreamSource | null = null
+    let retry: ReturnType<typeof setTimeout> | null = null
+    let attempt = 0
+    let stopped = false
+
+    const clearRetry = () => {
+        if (retry !== null) clearTimeout(retry)
+        retry = null
+    }
+
+    const connect = () => {
+        if (stopped || source) return
+        const stream = createSource(`/api/rooms/${encodeURIComponent(slug)}/events`)
+        source = stream
+
+        stream.onopen = () => {
+            attempt = 0
+            handlers.onConnected(true)
+            // Catch up on the gap. A poke is fire-and-forget and is never
+            // replayed, so every write that landed while this stream was
+            // down — a container restart, a tunnel, a lifetime rotation, the
+            // very first connect — produced nothing this device will ever hear
+            // about. Connecting then STRETCHES the poll to 45s, so without this a
+            // reconnect makes the room slower to heal than staying disconnected
+            // would have been. Same move as `resume` below.
+            handlers.onPoke()
+        }
+
+        stream.onmessage = () => {
+            // Payload ignored by contract — the poke means "ask the server".
+            handlers.onPoke()
+        }
+
+        // The server ends every stream after a maximum lifetime and says so
+        // first. That is a planned handover, not a failure: reopen at once with
+        // no backoff, and keep reporting "connected" so the poll does not drop
+        // to its fast fallback cadence for the fraction of a second the swap
+        // takes. The new stream's `onopen` refetches, which covers any write
+        // that landed in between. If the reopen fails, `onerror` on the new
+        // stream takes the ordinary path.
+        stream.addEventListener(ROOM_STREAM_ROTATE_EVENT, () => {
+            if (source !== stream) return
+            stream.close()
+            source = null
+            attempt = 0
+            clearRetry()
+            connect()
+        })
+
+        stream.onerror = () => {
+            // Fires for a dropped connection AND for a stream the server
+            // closed deliberately (the 204 at capacity). They are
+            // indistinguishable from here, which is fine: both mean "poll",
+            // and the backoff makes the capped case a cheap slow retry
+            // rather than a hammer.
+            if (source !== stream) return
+            handlers.onConnected(false)
+            stream.close()
+            source = null
+            if (stopped) return
+            attempt += 1
+            clearRetry()
+            retry = setTimeout(connect, backoffDelay(attempt))
+        }
+    }
+
+    connect()
+
+    return {
+        resume() {
+            if (stopped) return
+            handlers.onPoke()
+            if (source && source.readyState === OPEN) return
+            source?.close()
+            source = null
+            attempt = 0
+            clearRetry()
+            connect()
+        },
+        stop() {
+            stopped = true
+            clearRetry()
+            source?.close()
+            source = null
+        },
+    }
+}
+
 /**
  * Subscribe to `slug`'s event stream for as long as the component is mounted.
  *
@@ -55,54 +178,11 @@ export function useRoomEvents(slug: string, onPoke: () => void): RoomEvents {
         // still works, it just polls. Nothing to fall back *to* is not an error.
         if (typeof window === 'undefined' || typeof EventSource === 'undefined') return
 
-        let source: EventSource | null = null
-        let retry: ReturnType<typeof setTimeout> | null = null
-        let attempt = 0
-        let stopped = false
-
-        const clearRetry = () => {
-            if (retry !== null) clearTimeout(retry)
-            retry = null
-        }
-
-        const connect = () => {
-            if (stopped || source) return
-            const stream = new EventSource(`/api/rooms/${encodeURIComponent(slug)}/events`)
-            source = stream
-
-            stream.onopen = () => {
-                attempt = 0
-                setConnected(true)
-                // Catch up on the gap. A poke is fire-and-forget and is never
-                // replayed, so every write that landed while this stream was
-                // down — a container restart, a tunnel, the very first connect —
-                // produced nothing this device will ever hear about. Connecting
-                // then STRETCHES the poll to 45s, so without this a reconnect
-                // makes the room slower to heal than staying disconnected would
-                // have been. Same move as the visibility handler below.
-                pokeRef.current()
-            }
-
-            stream.onmessage = () => {
-                // Payload ignored by contract — the poke means "ask the server".
-                pokeRef.current()
-            }
-
-            stream.onerror = () => {
-                // Fires for a dropped connection AND for a stream the server
-                // closed deliberately (the 204 at capacity). They are
-                // indistinguishable from here, which is fine: both mean "poll",
-                // and the backoff makes the capped case a cheap slow retry
-                // rather than a hammer.
-                setConnected(false)
-                stream.close()
-                if (source === stream) source = null
-                if (stopped) return
-                attempt += 1
-                clearRetry()
-                retry = setTimeout(connect, backoffDelay(attempt))
-            }
-        }
+        const connection = connectRoomStream(
+            slug,
+            { onPoke: () => pokeRef.current(), onConnected: setConnected },
+            (url) => new EventSource(url)
+        )
 
         /**
          * Waking from sleep is its own failure mode. A phone that has been in a
@@ -114,24 +194,14 @@ export function useRoomEvents(slug: string, onPoke: () => void): RoomEvents {
          */
         const onVisible = () => {
             if (document.visibilityState !== 'visible') return
-            pokeRef.current()
-            if (source && source.readyState === EventSource.OPEN) return
-            source?.close()
-            source = null
-            attempt = 0
-            clearRetry()
-            connect()
+            connection.resume()
         }
 
         document.addEventListener('visibilitychange', onVisible)
-        connect()
 
         return () => {
-            stopped = true
             document.removeEventListener('visibilitychange', onVisible)
-            clearRetry()
-            source?.close()
-            source = null
+            connection.stop()
             setConnected(false)
         }
     }, [slug])

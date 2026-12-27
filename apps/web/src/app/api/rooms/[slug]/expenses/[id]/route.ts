@@ -18,7 +18,7 @@ import {
     lockRoomWrite,
 } from '@/server/history'
 import { CATCH_UP_LIMIT, WRITE_LIMIT, enforceRateLimit, enforceRateLimitPreflight } from '@/server/rateLimit'
-import { loadRoom, toRoomState, type RoomWithRelations } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, toRoomState } from '@/server/roomState'
 import { expensePatchSchema } from '@/server/validation'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +27,7 @@ type Ctx = { params: Promise<{ slug: string; id: string }> }
 
 type ExpenseReader = Pick<Prisma.TransactionClient, 'expense'>
 
-const findExpense = async (room: RoomWithRelations, id: string, db: ExpenseReader = prisma) => {
+const findExpense = async (room: { id: string }, id: string, db: ExpenseReader = prisma) => {
     const expense = await db.expense.findFirst({ where: { id, roomId: room.id } })
     if (!expense) throw notFound('expense not found', 'EXPENSE_NOT_FOUND')
     return expense
@@ -52,7 +52,7 @@ export const PATCH = (request: Request, ctx: Ctx) =>
             'operation' in body ? CATCH_UP_LIMIT : WRITE_LIMIT,
             'operation' in body ? 'catch-up' : 'write'
         )
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
         const initialExpense = await findExpense(initial, id)
         if (initialExpense.deletedAt) throw conflict('restore this expense before editing it', 'EXPENSE_DELETED')
 
@@ -215,7 +215,7 @@ export const DELETE = (request: Request, ctx: Ctx) =>
     respond(async () => {
         enforceRateLimit(request, WRITE_LIMIT, 'write')
         const { slug, id } = await ctx.params
-        const initial = await loadRoom(slug)
+        const initial = await loadRoomRoster(slug)
         const result = await prisma.$transaction(async (tx) => {
             await lockRoomWrite(tx, initial.id)
             const room = await loadRoom(slug, tx)

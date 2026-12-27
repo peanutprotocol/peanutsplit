@@ -9,7 +9,7 @@ import { randomPersonaKey } from '@/lib/avatars'
 import { ROOM_NAME_FALLBACKS } from '@/lib/room-names'
 import { effectiveAvatarPaletteKey, randomAvatarPaletteKey, separatedAvatarPaletteKeys } from '@/lib/avatar-palettes'
 import { memberToken, roomSlug } from '@/server/slug'
-import { loadRoom, type RoomWithRelations } from '@/server/roomState'
+import { loadRoom, loadRoomRoster, type RoomWithRelations } from '@/server/roomState'
 import type { CreateRoomBody } from '@/server/validation'
 
 const SLUG_ATTEMPTS = 5
@@ -123,7 +123,7 @@ export async function createRoom(
 }
 
 export async function addMember(
-    room: RoomWithRelations,
+    room: { id: string; slug: string },
     name: string,
     provisional = false,
     request: Request = new Request('http://localhost'),
@@ -136,7 +136,7 @@ export async function addMember(
         // Resolve a supplied identity only after taking the same lock as member
         // removal. Otherwise removal can win between the route's room read and
         // this insert, and a stale token still writes as a Former member.
-        const lockedRoom = await loadRoom(room.slug, tx)
+        const lockedRoom = await loadRoomRoster(room.slug, tx)
         const actor = actorFromToken(lockedRoom.members, actorToken)
         const added = await addMemberInLockedTransaction(tx, room.id, name, token, provisional)
         const member = await tx.member.findUniqueOrThrow({ where: { id: added.memberId } })

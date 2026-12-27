@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma, truncateAll } from '@/server/test/db'
 import { MAX_SUBSCRIBERS_PER_ROOM, publish, resetEvents, subscribe, subscriberCount } from '@/server/events'
 import { EVENTS_LIMIT, resetRateLimits } from '@/server/rateLimit'
-import { GET as events } from '@/app/api/rooms/[slug]/events/route'
+import { GET as events, MAX_STREAM_MS, STREAM_LIFETIME_JITTER_MS } from '@/app/api/rooms/[slug]/events/route'
 import type { ApiError } from '@/lib/api-types'
 
 const BASE = 'http://localhost'
@@ -154,5 +154,96 @@ describe('GET /api/rooms/[slug]/events', () => {
         expect(response.status).toBe(204)
         expect(response.body).toBeNull()
         expect(subscriberCount(room.id)).toBe(MAX_SUBSCRIBERS_PER_ROOM)
+    })
+
+    describe('maximum lifetime and cleanup', () => {
+        /** Everything left on the stream, until the server ends it. */
+        const drain = async (reader: ReadableStreamDefaultReader<Uint8Array>): Promise<string> => {
+            let text = ''
+            for (;;) {
+                const { value, done } = await reader.read()
+                if (done) return text
+                text += new TextDecoder().decode(value)
+            }
+        }
+
+        it('ends a stream at its maximum lifetime with a rotate frame, releasing the slot and timers', async () => {
+            const room = await seedRoom('ski-trip-ggg')
+            vi.useFakeTimers()
+            try {
+                const timersBefore = vi.getTimerCount()
+                const controller = new AbortController()
+                const response = await openStream('ski-trip-ggg', controller.signal)
+                const reader = response.body!.getReader()
+                expect(await readChunk(reader)).toBe(': open\n\n')
+                expect(subscriberCount(room.id)).toBe(1)
+
+                // Still open just before the earliest possible (fully jittered) end.
+                await vi.advanceTimersByTimeAsync(MAX_STREAM_MS - STREAM_LIFETIME_JITTER_MS - 1)
+                expect(subscriberCount(room.id)).toBe(1)
+
+                await vi.advanceTimersByTimeAsync(STREAM_LIFETIME_JITTER_MS + 1)
+                const rest = await drain(reader)
+                // A named event, never a bare `data:` poke, and it is the last frame.
+                expect(rest.endsWith('event: rotate\ndata: rotate\n\n')).toBe(true)
+                expect(subscriberCount(room.id)).toBe(0)
+                expect(subscriberCount()).toBe(0)
+                // Heartbeat and lifetime timers are both gone.
+                expect(vi.getTimerCount()).toBe(timersBefore)
+                controller.abort()
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('picks a lifetime no longer than the maximum and no shorter than the jitter allows', () => {
+            expect(MAX_STREAM_MS).toBe(15 * 60_000)
+            expect(STREAM_LIFETIME_JITTER_MS).toBeLessThan(MAX_STREAM_MS / 5)
+        })
+
+        it('releases the slot when the request was already aborted before the stream started', async () => {
+            const room = await seedRoom('ski-trip-hhh')
+            const controller = new AbortController()
+            controller.abort()
+            const response = await openStream('ski-trip-hhh', controller.signal)
+            expect(subscriberCount(room.id)).toBe(0)
+            expect(subscriberCount()).toBe(0)
+            await response.body?.cancel().catch(() => {})
+        })
+
+        it('releases the slot and timers when the runtime cancels the body', async () => {
+            const room = await seedRoom('ski-trip-iii')
+            vi.useFakeTimers()
+            try {
+                const timersBefore = vi.getTimerCount()
+                const response = await openStream('ski-trip-iii', new AbortController().signal)
+                const reader = response.body!.getReader()
+                await readChunk(reader)
+                expect(vi.getTimerCount()).toBe(timersBefore + 2)
+                await reader.cancel()
+                expect(subscriberCount(room.id)).toBe(0)
+                expect(vi.getTimerCount()).toBe(timersBefore)
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('clears both timers when the client aborts', async () => {
+            const room = await seedRoom('ski-trip-jjj')
+            vi.useFakeTimers()
+            try {
+                const timersBefore = vi.getTimerCount()
+                const controller = new AbortController()
+                const response = await openStream('ski-trip-jjj', controller.signal)
+                const reader = response.body!.getReader()
+                await readChunk(reader)
+                controller.abort()
+                expect(subscriberCount(room.id)).toBe(0)
+                expect(vi.getTimerCount()).toBe(timersBefore)
+                await reader.cancel().catch(() => {})
+            } finally {
+                vi.useRealTimers()
+            }
+        })
     })
 })

@@ -9,7 +9,7 @@ import {
     readEmptyInstallHandoffCommand,
 } from '@/server/installHandoff'
 import { WRITE_LIMIT, enforceRateLimit, meterRoomLookup } from '@/server/rateLimit'
-import { loadRoom } from '@/server/roomState'
+import { loadRoomRoster } from '@/server/roomState'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +30,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
         await readEmptyInstallHandoffCommand(request)
 
         const { slug } = await ctx.params
-        const room = await meterRoomLookup(request, () => loadRoom(slug))
+        const room = await meterRoomLookup(request, () => loadRoomRoster(slug))
         // Preserves the app-wide proof rule: missing stays anonymous, but an
         // invalid or Former supplied token is a concrete false claim and 403s.
         const suppliedMemberToken = memberTokenOf(request)
