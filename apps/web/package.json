@@ -58,7 +58,7 @@
         "gray-matter": "^4.0.3",
         "https-proxy-agent": "^9.1.0",
         "motion": "^12.43.0",
-        "next": "16.4.6",
+        "next": "16.5.2",
         "next-intl": "^4.14.8",
         "next-mdx-remote": "^6.0.0",
         "nuqs": "^2.10.1",

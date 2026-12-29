@@ -6,7 +6,7 @@ Every installed dependency of Peanut Split and the license it ships under, acros
 lockfiles. Prose notices for the material that needs one — fonts, icon geometry, quoted
 competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-832 packages, 15 license classes.
+837 packages, 15 license classes.
 
 | License | Packages |
 | --- | ---: |
@@ -14,7 +14,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `(MIT OR CC0-1.0)` | 4 |
 | `(MPL-2.0 OR Apache-2.0)` | 1 |
 | `0BSD` | 1 |
-| `Apache-2.0` | 48 |
+| `Apache-2.0` | 50 |
 | `Apache-2.0 AND MIT` | 1 |
 | `BSD-2-Clause` | 10 |
 | `BSD-3-Clause` | 24 |
@@ -22,8 +22,8 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `CC-BY-4.0` | 1 |
 | `FSL-1.1-MIT` | 2 |
 | `ISC` | 37 |
-| `LGPL-3.0-or-later` | 1 |
-| `MIT` | 693 |
+| `LGPL-3.0-or-later` | 2 |
+| `MIT` | 695 |
 | `MPL-2.0` | 2 |
 
 ## (Apache-2.0 AND MIT)
@@ -48,6 +48,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 ## Apache-2.0
 
 - `@img/sharp-linux-x64@0.35.5`
+- `@img/sharp-linux-x64@0.35.6`
 - `@opentelemetry/api-logs@0.220.0`
 - `@opentelemetry/api@1.9.1`
 - `@opentelemetry/core@2.11.0`
@@ -73,7 +74,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@prisma/get-platform@6.19.3`
 - `@swc/core@1.16.12`
 - `@swc/counter@0.1.3`
-- `@swc/helpers@0.5.23`
+- `@swc/helpers@0.5.24`
 - `@swc/types@0.1.28`
 - `@webassemblyjs/leb128@1.13.2`
 - `@xtuc/long@4.2.2`
@@ -91,6 +92,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `prisma@6.18.0`
 - `prisma@6.19.3`
 - `sharp@0.35.5`
+- `sharp@0.35.6`
 - `ts-interface-checker@0.1.13`
 - `typescript@5.9.3`
 - `walker@1.0.8`
@@ -201,6 +203,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 ## LGPL-3.0-or-later
 
 - `@img/sharp-libvips-linux-x64@1.3.4`
+- `@img/sharp-libvips-linux-x64@1.3.5`
 
 ## MIT
 
@@ -286,8 +289,10 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `@mdx-js/mdx@3.1.1`
 - `@mdx-js/react@3.1.1`
 - `@napi-rs/lzma-linux-x64-gnu@1.5.1`
-- `@next/env@16.4.6`
-- `@next/swc-linux-x64-gnu@16.4.6`
+- `@next/env@16.5.2`
+- `@next/safe-image-optimization-linux-x64-gnu@0.0.5`
+- `@next/safe-image-optimization@0.0.5`
+- `@next/swc-linux-x64-gnu@16.5.2`
 - `@nodelib/fs.scandir@2.1.5`
 - `@nodelib/fs.stat@2.0.5`
 - `@nodelib/fs.walk@1.2.8`
@@ -709,7 +714,7 @@ competitor copy — are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `neo-async@2.6.2`
 - `next-intl-swc-plugin-extractor@4.14.8`
 - `next-intl@4.14.8`
-- `next@16.4.6`
+- `next@16.5.2`
 - `node-addon-api@7.1.1`
 - `node-fetch-native@1.6.7`
 - `node-fetch@2.7.0`
